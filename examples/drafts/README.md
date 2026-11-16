@@ -49,3 +49,12 @@ What it asks of v0.6, beyond Ex 4's list:
 **Found while writing it.** `inkjot check` 0.5 reads `{{ P in B }}` in a
 margin as an insert, and `{one {{ ? prizewinning }}}` cannot be read at all.
 v0.6 needs `{{` and `}}` as tokens of their own, lexed before inserts.
+
+## Rummy at Ashby (`rummy-at-ashby.twee`)
+
+and ch8. the novice plays the ferryman for passage, and may ask the ghost, unseen in
+the sun, to read the old man's hand. A sketch for decks and piles: `deck`,
+`pile` (`~ face down`, `~ per player`, `~ private`), `meld` (`set`, `run`),
+`shuffle`, `deal`, `draw`, `turn up`, `lay down`, `discard`, and Links made
+one per thing with `~ for each m in melds(my hand)`. The opponent plays by
+a few header effects, in order.
