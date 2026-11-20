@@ -6,7 +6,12 @@ tests leave them out. Each one says what it needs.
 
 ## Ex 4: withdrawn
 
-Removed from this repository's history.
+Ex 4 was a novella built on a chapter of an unpublished novel. It has been
+taken out of this public repository (20 Nov 2026); a new `story` written
+for Inquests will take its place. What it taught the design (forks that
+stand in for an offered Link, `~ inquest for`, Link ids, MonkeyPaw slots,
+analysis tags, emphasis) is recorded in the working doc and in the IR 3
+requests.
 
 ## Ex 5: Thistledown (`ex5-thistledown.twee`)
 
@@ -56,9 +61,10 @@ v0.6 needs `{{` and `}}` as tokens of their own, lexed before inserts.
 
 ## Rummy at Ashby (`rummy-at-ashby.twee`)
 
-and ch8. the novice plays the ferryman for passage, and may ask the ghost, unseen in
-the sun, to read the old man's hand. A sketch for decks and piles: `deck`,
-`pile` (`~ face down`, `~ per player`, `~ private`), `meld` (`set`, `run`),
+A card game inside a story. Nell, running from the bailiffs, plays the
+ferryman for passage, and may ask her grandmother's ghost, unseen by day,
+to read the old man's hand. A sketch for decks and piles: `deck`, `pile`
+(`~ face down`, `~ per player`, `~ private`), `meld` (`set`, `run`),
 `shuffle`, `deal`, `draw`, `turn up`, `lay down`, `discard`, and Links made
 one per thing with `~ for each m in melds(my hand)`. The opponent plays by
 a few header effects, in order.
