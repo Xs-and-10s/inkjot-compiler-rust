@@ -183,12 +183,17 @@ pub(crate) const EFFECTS: &[&str] = &[
     "for",
     // `observe {{ here gets ? }}`: forget what you knew of it; see what is.
     "observe",
+    // `answer ben`: a debate's counter; `unleash klaxon`: a threat let loose.
+    "answer",
+    "unleash",
 ];
 
 /// Is this statement an effect? `reveal` is also a setting, `reveal: by
-/// speech`; the colon tells them apart.
+/// speech`, and `answer` a test's statement, `answer: "Mara"`; the colon
+/// tells them apart.
 pub(crate) fn is_effect(kw: &str, rest: &str) -> bool {
-    EFFECTS.contains(&kw) && !(kw == "reveal" && rest.trim_start().starts_with(':'))
+    EFFECTS.contains(&kw)
+        && !(matches!(kw, "reveal" | "answer") && rest.trim_start().starts_with(':'))
 }
 
 /// Deferred to v0.6: parsed far enough to skip, then reported in one notice.
@@ -197,6 +202,10 @@ pub(crate) const STRETCH_TAGS: &[&str] = &["retell"];
 
 /// What a threat may be `answered by`.
 pub(crate) const COUNTERS: &[&str] = &["prevent", "block", "cover", "absorb"];
+
+/// What kind of exchange an encounter is, or a move in one: `~ as fight`
+/// (decided 28 Nov 2026).
+pub(crate) const EXCHANGES: &[&str] = &["fight", "negotiation", "seduction", "discovery", "other"];
 
 /// v0.5's duel words, gone in the encounter milestone, and what says each
 /// now.

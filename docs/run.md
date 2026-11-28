@@ -864,39 +864,72 @@ beside `warden:fight`). While the pov is in them, `here` is the place the
 encounter began in, and only the round's Links, and Links offered
 everywhere, are offered: no walks, takes or recipes.
 
+**Any exchange in rounds, not only a fight.** `encounter ben ~ as fight`
+says what kind it is to begin with: `fight`, `negotiation`, `seduction`,
+`discovery` or `other`, or a list of them. It is a label, for conditions
+(`encounter.as == seduction`), the platform and the Inker's reports, not
+separate rules. A move may carry its own (`act grant ~ concede ~ as
+seduction`): made in the encounter, it is what the exchange is now. Ex 13's
+argument turns friendly when you grant a point, and back when you draw a
+distinction.
+
 **Rounds are turns.** The Linkers act as the story lets them; when the
 turn ends (a `~ pass ~ ends turn`, or each action under `clock: … ~ each
 action`), the opponent acts, and the pov is shown the encounter's
 `[resolve]` passage. A Link to the `[round]` or `[encounter]` passage only
-reads the next round: it is not an action.
+reads the next round: it is not an action. `encounter.round` counts them
+from 1, `on round begins` fires as each begins after the first (`on
+round begins when encounter.round == 4`), and `encounter.over` holds once
+it has ended.
+
+**The threat a round brings is fixed as the round begins**, so the one
+announced (`hask.rhyme.next`, shown in the `[round]` passage) is the one
+that comes, whatever the Linkers do meanwhile. The first round's is fixed
+when it is first asked for, so a test's `given:` can set the scene.
 
 **The pattern** gives one threat a round, in order; `~ repeat` starts it
 again. `x first when …` comes before the next step, while it holds,
 without using it up; `x instead of y when …` takes y's place.
-`hask.rhyme.next` is what comes next.
+`hask.rhyme.next` is what comes next. `~ by weight` instead chooses: the
+heaviest step whose own `~ when` holds (`threat sealed: … ~ weight 4 ~
+when …`), the first of equals; `~ each once` uses each step up, and
+`ben.objections.done` holds when none is left that may come.
 
 **A threat** is `at` someone (`pov.all` for everyone), and `answered by`
-the counters that may stop it. Its `then` effects run with `target` whom
+the counters that may stop it: a fight's four, or any tags an act may
+carry (`answered by distinction, scripture`). Its `then` effects run with `target` whom
 it reached and `actor` the opponent (`take heart` is the opponent taking
 it); `next round` on one waits a turn. In order:
 
 1. `~ fails when …`: `fail`, and its `~ on fail:` effects.
 2. `prevent hask` this round: `prevent`.
-3. `absorb with lumen` this round: the item takes it (`absorb`), and `on
+3. `answer ben` this round, done by an act with a tag the threat is
+   `answered by`: `answered`, and `threat.answered_with` is that tag. A
+   debate's counter: the answer is met, where a prevented threat never
+   comes.
+4. `absorb with lumen` this round: the item takes it (`absorb`), and `on
    absorb with lumen` fires.
-4. For each target: someone did `block for` them: if the blocker holds an
+5. For each target: someone did `block for` them: if the blocker holds an
    item that `~ deflects` the threat's tag, `deflect`; one that `~ absorbs
    any`, `absorb`; otherwise the blocker takes it, `block`. Else, a `cover`
-   on the target is used up: `cover`. Else `hit`.
+   on the target is used up: `cover`. Else `landed` (once called `hit`).
 
 In the `[resolve]` passage, `threat.name`, `threat.target` and
-`threat.outcome` say what came of it; `hit` if it landed on anyone. What
+`threat.outcome` say what came of it; `landed` if it landed on anyone. What
 the threat's effects said (a death handler) comes after the passage.
 `skip hask this round`: the opponent does nothing (`skip`). `pin hask`
 sets `hask.pinned` for the round.
 
 **Counters last the round**, except `cover`, which lasts until a threat
 uses it, or `~ for N turns`.
+
+**`unleash`** lets a threat loose from outside the pattern. `unleash
+klaxon` is the world's (its effects' `actor` is nobody); `unleash
+carols_question ~ by carol` is Carol's. In an encounter, it joins the
+round, coming before the opponent's own move; `~ instead of ben` makes it
+take his move's place (it is then what `ben.objections.next` says, and an
+`answer ben` answers it). Outside an encounter, it lands at once, on
+whatever counters are already up.
 
 **Ending.** When `until` holds after a round, or after `end encounter`,
 the encounter is over: its `[resolve]` passage is still shown, and the

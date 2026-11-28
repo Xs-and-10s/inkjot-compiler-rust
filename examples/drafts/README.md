@@ -314,6 +314,16 @@ What it asks of milestone 23:
 | Hints with conditions | `hint: "…" ~ when next == john_ten` |
 | `landed` | the outcome once called `hit` |
 
+**Running since 23b.** `tests/ex13_play.rs` checks it clean, runs its
+own `[test]` passages (a good answer, citing the Council, the wrong kind
+of answer, a rebuttal, Carol's question, the argument turning friendly),
+and plays 32 random arguments, every one of which ends in one of the five
+outcomes. Getting it to run moved a few things: answers and presses are
+acts done in `porch:answer` and `porch:press`, so the `[resolve]` passage
+tells what the round came to; `clock: 0.. ~ each action` makes each answer
+a round; the outcomes are Links from `porch:after`; your footing is a
+`stat`.
+
 **Checked while writing.** À Lapide's reading of Hebrews 6 is as the
 Haydock commentary reports it: with Estius, he says the Greek Fathers and
 most of the Latins read "impossible … to be renewed" of a second baptism.

@@ -383,6 +383,14 @@ Milestone 19, the page. Only fields were added, so version 3 stands:
   unary `{"top": expr}` (`top of x`); `my x` lowered as `me.x`; a `list`
   insert's `of_each` (`{list hand of each guest}`); the insert `present
   linker`; the functions `max` and `min`.
+- Milestone 23b: `as` (a list) on an encounter's setting and on an act or
+  threat; a pattern's `by_weight` and `each_once`, and a threat's
+  `weight` and `when`; `answered_by` may name any tag. Effects `{"do":
+  "answer", "args": [who]}` and `{"do": "unleash", "args": [threat],
+  "by": who | absent, "instead_of": opponent | absent}`. The outcome `hit`
+  is now `landed`, and there is a new one, `answered`. Handlers `on round
+  begins` (`"on": "begins", "period": "round"`). A `wound`'s `type` (a
+  list) is read already, for 23c.
 - Milestone 22c: `{"declare": "verb", "id": "soil", "one_value": true}`.
   The effect `{"do": "observe", "fact": fact, "in": base}`, `"in"` being
   `"knows"` when not said. A `relation`'s `between` may hold `"each

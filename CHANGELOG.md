@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Milestone 23b: encounters, generalized
+
+- `~ as fight` (or `negotiation`, `seduction`, `discovery`, `other`, or a
+  list) on an encounter, and on a move, which changes it: `encounter.as`.
+- The threat a round brings is fixed as the round begins; the first
+  round's when it is first asked for. `encounter.round`, `encounter.over`,
+  `on round begins`.
+- Patterns `~ by weight` (with each threat's `~ weight` and `~ when`) and
+  `~ each once`; `x.pattern.done`.
+- Counters may be any tag: `answered by distinction, scripture`, met by
+  `answer ben` from an act with that tag (outcome `answered`,
+  `threat.answered_with`).
+- `unleash x`, `~ by y`, `~ instead of z`: from the world or someone, in a
+  round or outside one.
+- The outcome `hit` is `landed`. A `stat` in the config starts at its
+  value for every character.
+- Ex 13 checks clean, passes its own tests, and every random argument
+  ends in one of its five outcomes.
+
 ### Milestone 23a: the encounter drafts
 
 - Ex 11, *The Meridian Key*: a party of four, one command each a round,

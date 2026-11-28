@@ -29,7 +29,7 @@ The general words it needs, all new in the encounter milestone:
 | `~ deflects fire`, `~ absorbs any` | What an item does with a threat when its holder blocks. Materials are tags, not verbs |
 | `~ at <kind filter>` | The act has a target: one Link per thing that fits, with `{target}` in its label |
 | `~ at` on a Link | The same, for a Link whose act has no target of its own |
-| `threat.name`, `threat.target`, `threat.outcome` | In a `[resolve]` passage: what was done, at whom, and what came of it: `hit`, `prevent`, `block`, `deflect`, `cover`, `absorb`, `fail` |
+| `threat.name`, `threat.target`, `threat.outcome` | In a `[resolve]` passage: what was done, at whom, and what came of it: `landed` (once `hit`), `prevent`, `block`, `deflect`, `cover`, `absorb`, `fail` |
 | `on absorb with lumen` | When an item takes a threat |
 | `~ acts last` | The encounter's opponent moves after the Linkers each round |
 | `me.asked_hint` | The Linker asked for a hint this round |
@@ -288,7 +288,7 @@ Roland doesn’t aim at the lich. He aims at Eldric’s sword: spark, gust, spar
 
 :: sanctum:spell [resolve]
 --
-[if threat.name == flame and threat.outcome == hit]
+[if threat.name == flame and threat.outcome == landed]
 Fire takes Roland full in the chest.
 
 [if threat.name == flame and threat.outcome == block]
@@ -297,19 +297,19 @@ Eldric takes the fire meant for Roland on his own chest, and staggers, and stays
 [if threat.name == flame and threat.outcome == deflect]
 Eldric turns the flame aside on Abelard’s blade, and it splashes harmless across the floor.
 
-[if threat.name == frost and threat.outcome == hit]
+[if threat.name == frost and threat.outcome == landed]
 Ice climbs Eldric to the shoulders and holds him fast.
 
-[if threat.name == blink and threat.outcome == hit]
+[if threat.name == blink and threat.outcome == landed]
 He steps into a mirror and out of the other, and lands on his feet, laughing.
 
 [if threat.name == blink and threat.outcome == fail]
 He throws himself at the glass and hits frost, hard. He lands on the flagstones in a heap of robes.
 
-[if threat.name == sunfall and threat.outcome == hit]
+[if threat.name == sunfall and threat.outcome == landed]
 Light, all of it, everywhere at once.
 
-[if threat.name == recall and threat.outcome == hit]
+[if threat.name == recall and threat.outcome == landed]
 The heart leaps from your hand to his, like a dog called home.
 
 [if threat.outcome == cover]
