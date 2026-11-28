@@ -3,8 +3,11 @@
 `inkjot build story.twee -o story.json` compiles an Inklink to one JSON file.
 A runtime reads that file and never parses Inkjot itself.
 
-This describes IR format version `"3"`, for Inkjot v0.6. It is being built
-in milestone 18; what changed from version 2 is at the end. The three files
+This describes IR format version `"3"`, for Inkjot v0.6. **It is frozen
+with v0.6.0** (28 Nov 2026): what v0.6.0 produces is what is written here.
+A v0.6.x release only fixes bugs; anything new waits for v0.7, as an
+optional field within version 3 if it can be, or as version 4 if it
+cannot. What changed from version 2 is at the end. The three files
 under `examples/ir/` are the compiler's real output for the three examples,
 and a test keeps them current.
 
@@ -217,7 +220,6 @@ A statement is an object whose first key says what it is. Statements are
 | `let` | `let ready: me.knows.secret` | `value` (an expression, or `{"roll": "d6"}`), `when` |
 | `expect` | `expect always: …` | `always`, `else` |
 | `on` | `on enter cellar when …` | `timing`, `what`, `by`, `when`, `then`, `once`, `at_most`, `tags` |
-| `stretch` | a v0.6 statement | `source`: the text as written |
 
 ### What follows a declaration's colon
 
@@ -351,15 +353,12 @@ A method call puts its receiver first: `here.has(vell)` is
 `{"has": ["here", "vell"]}`. The `in` operator is spelled `within` so it can
 never be confused with a method named `in`. `but` is lowered as `and`.
 
-## What version 3 does not lower yet
+## What version 3 leaves as text
 
-Only one thing reaches `other`: the Ex 2 duel's spell vocabulary (`thaws ice`,
-`absorbs spells`, `shields target from the next spell`, and four more), which
-belongs to Inkjot v0.6. A test lists these seven phrases and fails if any other
-phrase is left untyped.
-
-Insert arguments for inputs, `accuse`, `reveal` and sounds are still text in
-`args`, and v0.6 statements appear as `stretch` with their source.
+Nothing in the three examples reaches `other`, and no statement is a
+`stretch` any more (a test keeps both so). Insert arguments for inputs,
+`accuse`, `reveal` and sounds are still text in `args`, read by the
+runtime; a `[retell]` passage's `options` are text for the platform.
 
 ## Added within version 3
 
@@ -383,6 +382,7 @@ Milestone 19, the page. Only fields were added, so version 3 stands:
   unary `{"top": expr}` (`top of x`); `my x` lowered as `me.x`; a `list`
   insert's `of_each` (`{list hand of each guest}`); the insert `present
   linker`; the functions `max` and `min`.
+- Milestone 24b, v0.6.0: version 3 frozen (see the top of this file).
 - Milestone 24a: the statement `{"retell": text}`, a line of the
   retelling, and `{"retelling": {"options": [...], "by_turn": bool,
   "chapters": bool, "fold": text | null}}` in a `[retell]` passage; the

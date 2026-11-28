@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (28 Nov 2026)
+
+Inkjot v0.6. The compiler and interpreter cover it as thirteen example
+Inklinks use it: Ex 1 to 3, and the drafts Ex 5 to 9, 11 and 13 (Ex 4 was
+withdrawn, and Ex 10 and 12 are v0.7's). The IR is frozen at version
+`"3"`. New since 0.5: the engine and its events, the Rustler NIF, the
+page (narration, cues, emphasis, pacing), Inquests and forks, costs,
+targets and filters, time and motion, making, encounters (fights and
+debates, parties and several opponents), cards and seats, periods and
+named clocks, votes and tables, Inklog (facts, rules, knowledge bases,
+`never` and notes), and the retelling. `retell` was the last stretch
+feature: none is left.
+
+### Milestone 24b: v0.6.0
+
+- The version is 0.6.0 (the crate, the NIF, the Elixir package), and IR
+  version 3 is frozen.
+- The build test now asks that nothing in the examples reaches `other` or
+  `stretch`.
 
 ### Milestone 24a: the retelling
 

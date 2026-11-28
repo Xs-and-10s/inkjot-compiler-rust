@@ -208,30 +208,19 @@ fn yes_and_no_become_booleans() {
     );
 }
 
-/// Phrases the IR may leave untyped. All are the Ex 2 duel's spell
-/// vocabulary, deferred to Inkjot v0.6.
-const UNTYPED_V06: &[&str] = &[
-    "absorbs spells",
-    "cracks glass",
-    "interrupts flame, frost",
-    "needs two to hold it",
-    "parries flame",
-    "shields target from the next spell",
-    "thaws ice",
-];
-
+/// Since v0.6.0 the IR types everything the three examples say: no phrase
+/// reaches `other`, and nothing is a `stretch`.
 #[test]
-fn every_phrase_is_typed_except_the_v06_duel() {
+fn every_phrase_is_typed() {
     for name in NAMES {
         let ir = ir(name);
         walk(&ir, &mut |v| {
-            for other in v.get("other").and_then(Value::as_arr).unwrap_or(&[]) {
-                let text = other.get("text").and_then(Value::as_str).unwrap_or("");
-                assert!(
-                    UNTYPED_V06.contains(&text),
-                    "{name}: `{text}` was left untyped in {v}"
-                );
-            }
+            let other = v.get("other").and_then(Value::as_arr).map_or(0, |o| o.len());
+            assert_eq!(other, 0, "{name}: something was left untyped in {v}");
+            assert!(
+                v.get("stretch").is_none(),
+                "{name}: a stretch feature in {v}"
+            );
         });
     }
 }
