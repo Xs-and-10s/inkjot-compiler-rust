@@ -78,6 +78,8 @@ pub const BUILTINS: &[&str] = &[
     "taken",
     // In a `[resolve]` passage: `threat.name`, `threat.target`, `threat.outcome`.
     "threat",
+    // The encounter under way: `encounter.round`, `encounter.over`, `encounter.as`.
+    "encounter",
     "yes",
     "no",
     "nobody",

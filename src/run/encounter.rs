@@ -78,6 +78,25 @@ pub(super) struct Encounter {
     pub absorbing: Option<String>,
     /// The last threat, for the `[resolve]` passage: name, target, outcome.
     pub threat: Option<(String, String, String)>,
+    /// What answered it, when it was `answered`: `distinction`.
+    pub answered_with: Option<String>,
+    /// What kind of exchange it is now: `fight`, then `seduction` once a
+    /// move `~ as seduction` is made.
+    pub kind: Vec<String>,
+    /// The round under way: 1 for the first.
+    pub round: u32,
+    /// The threat coming this round, fixed as the round begins, so the one
+    /// announced is the one that comes.
+    pub next: Option<String>,
+    /// Whether `next` has been fixed for this round.
+    pub fixed: bool,
+    /// Who did the threat in this round's slot, if not the opponent:
+    /// `unleash carols_question ~ by carol ~ instead of ben`.
+    pub next_by: Option<String>,
+    /// `answer ben`: the tags of the act that answered, this round.
+    pub answers: BTreeMap<String, Vec<String>>,
+    /// Threats let loose this round beside the opponent's: name and actor.
+    pub unleashed: Vec<(String, Option<String>)>,
     /// A round has been resolved, and its `[resolve]` passage not yet shown.
     pub resolved: bool,
     /// What the threat's effects said (a death handler's lines), shown after
@@ -87,7 +106,7 @@ pub(super) struct Encounter {
 
 impl Run {
     /// Entering an `[encounter]` passage begins it.
-    pub(super) fn begin_encounter(&mut self, passage: &str) {
+    pub(super) fn begin_encounter(&mut self, passage: &str) -> R<()> {
         let setting = self.story.passages.get(passage).and_then(|p| {
             p.header
                 .iter()
@@ -108,10 +127,116 @@ impl Run {
                 opponent: opponent.clone(),
                 passage: passage.to_string(),
                 from,
+                kind: strs(f(&s, "as")),
                 ..Encounter::default()
             });
             self.opponent_stats(&opponent);
+            // The first round's threat is fixed when it is first asked for,
+            // so whatever sets the scene (a test's `given:`) comes first.
+            self.begin_round_with(false)?;
         }
+        Ok(())
+    }
+
+    /// A round begins: its count, the threat it will bring, and `on round
+    /// begins`.
+    pub(super) fn begin_round(&mut self) -> R<()> {
+        self.begin_round_with(true)
+    }
+
+    fn begin_round_with(&mut self, fix: bool) -> R<()> {
+        let Some(opp) = self.encounter.as_ref().map(|e| e.opponent.clone()) else {
+            return Ok(());
+        };
+        let next = if fix {
+            self.pattern_choose(&opp, false)?
+        } else {
+            None
+        };
+        if let Some(e) = self.encounter.as_mut() {
+            e.round += 1;
+            e.next = next;
+            e.fixed = fix;
+            e.next_by = None;
+        }
+        let pov = self.pov.clone();
+        self.fire(Event {
+            on: "begins",
+            what: "round",
+            actor: &pov,
+            before: false,
+        })?;
+        Ok(())
+    }
+
+    /// `encounter.round`, `encounter.over`, `encounter.as`.
+    pub(super) fn encounter_member(&self, m: &str) -> V {
+        let Some(e) = self.encounter.as_ref() else {
+            return match m {
+                "over" => V::Bool(true),
+                _ => V::Null,
+            };
+        };
+        match m {
+            "round" => V::Num(f64::from(e.round)),
+            "over" => V::Bool(e.over),
+            "as" => e.kind.first().map_or(V::Null, |k| V::Id(k.clone())),
+            "opponent" => V::Id(e.opponent.clone()),
+            _ => V::Null,
+        }
+    }
+
+    /// A move made in the encounter with a kind of its own, `~ as
+    /// seduction`: that is what the exchange is now.
+    pub(super) fn move_as(&mut self, act: &str) {
+        let kind = strs(self.story.field(act, "as"));
+        if kind.is_empty() {
+            return;
+        }
+        if let Some(e) = self.encounter.as_mut() {
+            e.kind = kind;
+        }
+    }
+
+    /// `answer ben`: the act being done answers Ben's threat this round, if
+    /// one of its tags is among the threat's `answered by`.
+    pub(super) fn answer_threat(&mut self, opp: &str, act: Option<&str>) {
+        let tags = act
+            .map(|a| strs(self.story.field(a, "tags")))
+            .unwrap_or_default();
+        if let Some(e) = self.encounter.as_mut() {
+            e.answers.insert(opp.to_string(), tags);
+        }
+    }
+
+    /// `unleash klaxon`, `unleash carols_question ~ by carol ~ instead of
+    /// ben`: a threat let loose now. In an encounter it joins the round, or
+    /// takes the opponent's place; outside one, it lands at once, on
+    /// whatever counters are already up.
+    pub(super) fn unleash(
+        &mut self,
+        threat: &str,
+        by: Option<String>,
+        instead: Option<String>,
+    ) -> R<()> {
+        if self.story.kind(threat) != Some("threat") {
+            return Err(format!("`unleash {threat}`: `{threat}` is not a threat"));
+        }
+        let Some(e) = self.encounter.as_mut().filter(|e| !e.over) else {
+            let e = Encounter::default();
+            let actor = by.unwrap_or_default();
+            self.threaten(&actor, threat, &e)?;
+            return Ok(());
+        };
+        match instead {
+            Some(opp) if opp == e.opponent => {
+                e.next = Some(threat.to_string());
+                e.fixed = true;
+                e.next_by = by;
+            }
+            _ => e.unleashed.push((threat.to_string(), by)),
+        }
+        Ok(())
     }
 
     /// `stat wards: 3`, `stat wards: 2 when heart.cracked` in the
@@ -228,14 +353,31 @@ impl Run {
         };
         let opp = e.opponent.clone();
         let said = self.output.len();
+        // Threats let loose beside the opponent's come first.
+        for (name, by) in &e.unleashed {
+            self.threaten(by.as_deref().unwrap_or(""), name, &e)?;
+        }
+        // The threat in the opponent's slot: its own, fixed as the round
+        // began, or one let loose `instead of` it.
         let result = if e.skipped.contains(&opp) {
             (String::new(), String::new(), "skip".to_string())
         } else {
-            match self.pattern_next(&opp, true)? {
-                Some(name) => self.threaten(&opp, &name, &e)?,
+            let next = self.round_threat()?;
+            let e = self.encounter.clone().unwrap_or_default();
+            match next {
+                Some(name) => {
+                    if e.next_by.is_none() {
+                        self.pattern_used(&opp, &name)?;
+                    }
+                    let actor = e.next_by.clone().unwrap_or_else(|| opp.clone());
+                    self.threaten(&actor, &name, &e)?
+                }
                 None => (String::new(), String::new(), "skip".to_string()),
             }
         };
+        let answered_with = (result.2 == "answered")
+            .then(|| self.answered_with(&result.0, &e))
+            .flatten();
         // The round's counters are spent; a pin wears off.
         for who in self
             .story
@@ -255,21 +397,42 @@ impl Run {
             .map(|s| f(s, "until").clone())
             .unwrap_or(Value::Null);
         let over = until != Value::Null && self.eval(&until)?.truthy();
-        let after = self.output.split_off(said.min(self.output.len()));
         if let Some(e) = self.encounter.as_mut() {
-            e.after = after;
             e.prevented.clear();
             e.skipped.clear();
             e.blocks.clear();
             e.absorbing = None;
+            e.answers.clear();
+            e.unleashed.clear();
             e.threat = Some(result);
+            e.answered_with = answered_with;
             e.resolved = true;
             e.over |= over;
+        }
+        // The next round, if there is one. What it says is told after this
+        // round's `[resolve]` passage.
+        if !over && self.encounter.as_ref().is_some_and(|e| !e.over) {
+            self.begin_round()?;
+        }
+        let after = self.output.split_off(said.min(self.output.len()));
+        if let Some(e) = self.encounter.as_mut() {
+            e.after = after;
         }
         Ok(())
     }
 
-    /// One threat, at its targets, against this round's counters.
+    /// The tag that answered a threat: the first of the answer's tags among
+    /// the threat's `answered by`.
+    fn answered_with(&self, threat: &str, e: &Encounter) -> Option<String> {
+        let answered = strs(self.story.field(threat, "answered_by"));
+        e.answers
+            .get(&e.opponent)
+            .and_then(|tags| tags.iter().find(|t| answered.contains(t)).cloned())
+    }
+
+    /// One threat, at its targets, against this round's counters. `opp` is
+    /// whoever does it: the opponent, someone it was let loose `~ by`, or
+    /// no one (the world's).
     fn threaten(&mut self, opp: &str, name: &str, e: &Encounter) -> R<(String, String, String)> {
         let story = std::sync::Arc::clone(&self.story);
         let answered = strs(story.field(name, "answered_by"));
@@ -294,8 +457,12 @@ impl Run {
                 .iter()
                 .map(|k| (*k, run.locals.get(*k).cloned()))
                 .collect();
-            run.locals
-                .insert("actor".into(), Local::Value(V::Id(opp.to_string())));
+            let actor = if opp.is_empty() {
+                V::Null
+            } else {
+                V::Id(opp.to_string())
+            };
+            run.locals.insert("actor".into(), Local::Value(actor));
             let t = if target.is_empty() {
                 V::Null
             } else {
@@ -322,13 +489,22 @@ impl Run {
         if e.prevented.contains(opp) && answers("prevent") {
             return Ok(done("prevent"));
         }
+        // `answer ben` with an act tagged as the threat is `answered by`:
+        // a debate's counters. The answer is to the opponent's slot.
+        let answered = e
+            .answers
+            .get(&e.opponent)
+            .is_some_and(|tags| tags.iter().any(|t| answers(t)));
+        if answered && (opp == e.opponent || e.next.as_deref() == Some(name)) {
+            return Ok(done("answered"));
+        }
         if let Some(item) = e.absorbing.clone().filter(|_| answers("absorb")) {
             self.absorbed(&item)?;
             return Ok(done("absorb"));
         }
         if targets.is_empty() {
             run_effects(self, &then, "")?;
-            return Ok(done("hit"));
+            return Ok(done("landed"));
         }
         let mut outcomes = Vec::new();
         for t in &targets {
@@ -372,13 +548,13 @@ impl Run {
                 }
                 None => {
                     run_effects(self, &then, t)?;
-                    "hit"
+                    "landed"
                 }
             };
             outcomes.push(outcome);
         }
-        let outcome = if outcomes.contains(&"hit") {
-            "hit"
+        let outcome = if outcomes.contains(&"landed") {
+            "landed"
         } else {
             outcomes[0]
         };
@@ -427,7 +603,33 @@ impl Run {
     }
 
     /// The opponent's next threat: `hask.rhyme.next`. `advance` uses it up.
+    /// In an encounter, it is the one fixed as the round began.
     pub(super) fn pattern_next(&mut self, opp: &str, advance: bool) -> R<Option<String>> {
+        if !advance && self.encounter.as_ref().is_some_and(|e| e.opponent == opp) {
+            return self.round_threat();
+        }
+        self.pattern_choose(opp, advance)
+    }
+
+    /// The threat this round brings: fixed the first time it is asked for.
+    fn round_threat(&mut self) -> R<Option<String>> {
+        let Some(e) = self.encounter.as_ref() else {
+            return Ok(None);
+        };
+        if e.fixed {
+            return Ok(e.next.clone());
+        }
+        let opp = e.opponent.clone();
+        let next = self.pattern_choose(&opp, false)?;
+        if let Some(e) = self.encounter.as_mut() {
+            e.next = next.clone();
+            e.fixed = true;
+        }
+        Ok(next)
+    }
+
+    /// What the pattern gives next, worked out now.
+    fn pattern_choose(&mut self, opp: &str, advance: bool) -> R<Option<String>> {
         let Some(p) = self.pattern_of(opp) else {
             return Ok(None);
         };
@@ -441,6 +643,26 @@ impl Run {
         let steps = strs(f(&p, "steps"));
         if steps.is_empty() {
             return Ok(None);
+        }
+        // `~ by weight`: the heaviest that may come now, the first of equals;
+        // `~ each once`: none twice.
+        if f(&p, "by_weight") == &Value::Bool(true) {
+            let used = self.pattern_spent(opp, &name);
+            let mut best: Option<(u64, String)> = None;
+            for step in &steps {
+                if used.contains(step) {
+                    continue;
+                }
+                let when = self.story.field(step, "when").clone();
+                if when != Value::Null && !self.eval(&when)?.truthy() {
+                    continue;
+                }
+                let w = self.story.field(step, "weight").as_u64().unwrap_or(1);
+                if best.as_ref().is_none_or(|(bw, _)| w > *bw) {
+                    best = Some((w, step.clone()));
+                }
+            }
+            return Ok(best.map(|(_, s)| s));
         }
         let key = format!("{opp}.{name}.at");
         let mut at = self.vals.get(&key).and_then(V::num).unwrap_or(0.0) as usize;
@@ -466,6 +688,82 @@ impl Run {
         Ok(Some(next))
     }
 
+    /// The steps of a pattern `~ each once` already used: `ben.objections.used`.
+    fn pattern_spent(&self, opp: &str, pattern: &str) -> Vec<String> {
+        match self.vals.get(&format!("{opp}.{pattern}.used")) {
+            Some(V::List(l)) => l
+                .iter()
+                .filter_map(|v| v.name().map(str::to_string))
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// A threat of the opponent's has come: its pattern moves on. A pattern
+    /// `~ each once` remembers it; a fixed one goes to its next step.
+    fn pattern_used(&mut self, opp: &str, threat: &str) -> R<()> {
+        let Some(p) = self.pattern_of(opp) else {
+            return Ok(());
+        };
+        let name = f(&p, "pattern").as_str().unwrap_or("").to_string();
+        // A `first` threat comes without using a step up.
+        let firsts: Vec<String> = f(&p, "first")
+            .as_arr()
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|r| f(r, "threat").as_str().map(str::to_string))
+            .collect();
+        if f(&p, "by_weight") == &Value::Bool(true) {
+            if f(&p, "each_once") == &Value::Bool(true) && !firsts.iter().any(|t| t == threat) {
+                let mut used = self.pattern_spent(opp, &name);
+                used.push(threat.to_string());
+                let list = used.into_iter().map(V::Id).collect();
+                self.vals
+                    .insert(format!("{opp}.{name}.used"), V::List(list));
+            }
+            return Ok(());
+        }
+        if firsts.iter().any(|t| t == threat) {
+            return Ok(());
+        }
+        // The next step, as `pattern_choose` counts them.
+        let len = strs(f(&p, "steps")).len();
+        let key = format!("{opp}.{name}.at");
+        let mut at = self.vals.get(&key).and_then(V::num).unwrap_or(0.0) as usize;
+        if at >= len && f(&p, "repeat") == &Value::Bool(true) && len > 0 {
+            at %= len;
+        }
+        self.vals.insert(key, V::Num((at + 1) as f64));
+        Ok(())
+    }
+
+    /// `ben.objections.done`: a pattern with nothing left to give: every
+    /// step of one `~ each once` used, or none of those left that may come
+    /// now.
+    pub(super) fn pattern_done(&mut self, opp: &str) -> R<bool> {
+        let Some(p) = self.pattern_of(opp) else {
+            return Ok(true);
+        };
+        let name = f(&p, "pattern").as_str().unwrap_or("").to_string();
+        let steps = strs(f(&p, "steps"));
+        if f(&p, "by_weight") == &Value::Bool(true) {
+            let used = self.pattern_spent(opp, &name);
+            for step in steps.iter().filter(|s| !used.contains(s)) {
+                let when = self.story.field(step, "when").clone();
+                if when == Value::Null || self.eval(&when)?.truthy() {
+                    return Ok(false);
+                }
+            }
+            return Ok(true);
+        }
+        let at = self
+            .vals
+            .get(&format!("{opp}.{name}.at"))
+            .and_then(V::num)
+            .unwrap_or(0.0) as usize;
+        Ok(f(&p, "repeat") != &Value::Bool(true) && at >= steps.len())
+    }
+
     /// `threat.name`, `threat.target`, `threat.outcome`.
     pub(super) fn threat_member(&self, m: &str) -> V {
         let Some((name, target, outcome)) = self.encounter.as_ref().and_then(|e| e.threat.clone())
@@ -477,6 +775,11 @@ impl Run {
             "name" => id(name),
             "target" => id(target),
             "outcome" => id(outcome),
+            "answered_with" => self
+                .encounter
+                .as_ref()
+                .and_then(|e| e.answered_with.clone())
+                .map_or(V::Null, V::Id),
             _ => V::Null,
         }
     }

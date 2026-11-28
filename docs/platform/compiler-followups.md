@@ -239,3 +239,16 @@ The compiler's side is in the draft (milestone 21a). The platform's:
   Link to it. Nothing new in the view: `ending_reached` as usual.
 - Inklog now remembers its closures inside a `Run`; a `Run` is still
   `Clone`, and the memory travels with it, so nothing changes for the NIF.
+
+## 17. Encounters that are not fights (milestone 23b, 28 Nov)
+
+- An encounter has a kind, `encounter.as`: `fight`, `negotiation`,
+  `seduction`, `discovery` or `other`. It can change move by move (Ex 13
+  turns from a fight to a seduction when you grant a point). For the
+  Inker's reports and analytics, record it with each round; the view does
+  not carry it yet. Say if it should.
+- The outcome `hit` is now `landed` (and `answered` is new). Anything the
+  platform matched on `"hit"` should match `"landed"`.
+- Ex 13 is a solo debate with no Inquests and no rewinds: it needs nothing
+  new from the platform beyond showing its stats (`footing`, and Ben's
+  `conviction` and `understanding`) if the Inker wants them shown.
