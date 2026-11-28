@@ -69,6 +69,9 @@ pub(super) struct Snapshot {
     sightings: BTreeMap<String, Vec<Sighting>>,
     timers: Vec<Timer>,
     encounter: Option<super::encounter::Encounter>,
+    /// How many lines the retelling had: a fall-back to this snapshot undoes
+    /// the ones after.
+    pub(super) retold: usize,
 }
 
 /// Something waiting on the clock: an effect `after N turns`, or a value
@@ -120,6 +123,7 @@ impl Run {
             sightings: self.sightings.clone(),
             timers: self.timers.clone(),
             encounter: self.encounter.clone(),
+            retold: self.retold.len(),
         }
     }
 
@@ -253,6 +257,8 @@ impl Run {
             .map(|s| (**s).clone())
             .unwrap_or_default();
         self.note_rewound(who, saved.chronon, Some(name), false, "death");
+        // What happened since, the retelling folds into a line, if it says so.
+        self.undo_retold(saved.retold, true);
         let resets = strs(f(cp, "resets"));
         let keeps = strs(f(cp, "keeps"));
         let current = self.snapshot();
@@ -505,6 +511,8 @@ impl Run {
 
     /// Put everything back as it was, except what the rewind keeps.
     fn undo(&mut self, mut back: Snapshot) -> R<()> {
+        // A rewind takes back what happened since: the retelling leaves it out.
+        self.undo_retold(back.retold, false);
         let setting = self.story.rewind.clone().unwrap_or(Value::Null);
         let mut keeps = strs(f(&setting, "keeps"));
         keeps.extend(META.iter().map(|m| m.to_string()));

@@ -2464,7 +2464,7 @@
             "when": null
           }
         },
-        {"stretch": "retell", "source": "retell: \"From the bottom of the pit, Roland drew a bolt across the room with a crook of two fingers.\""}
+        {"retell": "From the bottom of the pit, Roland drew a bolt across the room with a crook of two fingers."}
       ],
       "body": [
         {
@@ -2513,7 +2513,7 @@
             "when": null
           }
         },
-        {"stretch": "retell", "source": "retell: \"Roland climbed the knight’s chain out of the pit, and for once said nothing clever.\""}
+        {"retell": "Roland climbed the knight’s chain out of the pit, and for once said nothing clever."}
       ],
       "body": [
         {
@@ -3033,7 +3033,7 @@
             }
           }
         },
-        {"stretch": "retell", "source": "retell: \"The sluice opened, and the Well of the Eye drained away into the pit below.\""}
+        {"retell": "The sluice opened, and the Well of the Eye drained away into the pit below."}
       ],
       "body": [
         {
@@ -3650,7 +3650,7 @@
             "when": null
           }
         },
-        {"stretch": "retell", "source": "retell: \"Eldric pulled the iron ring out of the pillar, stone and all.\""}
+        {"retell": "Eldric pulled the iron ring out of the pillar, stone and all."}
       ],
       "body": [
         {
@@ -3947,7 +3947,7 @@
             }
           }
         },
-        {"stretch": "retell", "source": "retell: \"Eldric kept vigil at the defiled altar, and Roland, who believes in nothing he can’t pick, knelt beside him.\""}
+        {"retell": "Eldric kept vigil at the defiled altar, and Roland, who believes in nothing he can’t pick, knelt beside him."}
       ],
       "body": [
         {
@@ -4659,7 +4659,7 @@
             "when": null
           }
         },
-        {"stretch": "retell", "source": "retell: \"Eldric held up a slab no two men should lift, while Roland read the spell carved under it.\""}
+        {"retell": "Eldric held up a slab no two men should lift, while Roland read the spell carved under it."}
       ],
       "body": [
         {
@@ -6520,7 +6520,7 @@
             "when": null
           }
         },
-        {"stretch": "retell", "source": "retell: \"Eldric drew Lumen out of the orrery like a sword from a stone, because it was one.\""}
+        {"retell": "Eldric drew Lumen out of the orrery like a sword from a stone, because it was one."}
       ],
       "body": [
         {
@@ -6576,7 +6576,7 @@
             }
           }
         },
-        {"stretch": "retell", "source": "retell: \"They took the Hollow Host’s heart out of his orrery.\""}
+        {"retell": "They took the Hollow Host’s heart out of his orrery."}
       ],
       "body": [
         {
@@ -6673,7 +6673,7 @@
             "when": null
           }
         },
-        {"stretch": "retell", "source": "retell: \"Eldric tore the sun off its axle, and the Ninefold Cell began to fall.\""}
+        {"retell": "Eldric tore the sun off its axle, and the Ninefold Cell began to fall."}
       ],
       "body": [
         {
@@ -7092,7 +7092,7 @@
             }
           }
         },
-        {"stretch": "retell", "source": "retell: \"On Roland’s word, and against all sense, Eldric shut his eyes and pushed a stone knight through a wall of air.\""}
+        {"retell": "On Roland’s word, and against all sense, Eldric shut his eyes and pushed a stone knight through a wall of air."}
       ],
       "body": [
         {
@@ -9550,7 +9550,7 @@
             "when": null
           }
         },
-        {"stretch": "retell", "source": "retell: \"Eldric set the Host’s heart on the flagstones and broke it under his heel.\""}
+        {"retell": "Eldric set the Host’s heart on the flagstones and broke it under his heel."}
       ],
       "body": [
         {
@@ -9600,7 +9600,7 @@
             "when": null
           }
         },
-        {"stretch": "retell", "source": "retell: \"Roland poured an Ember Lance into Lumen, and Eldric cut the air in half.\""}
+        {"retell": "Roland poured an Ember Lance into Lumen, and Eldric cut the air in half."}
       ],
       "body": [
         {
@@ -10328,7 +10328,14 @@
       "tags": ["retell"],
       "margin": false,
       "header": [
-        {"stretch": "retell", "source": "retell: past tense ~ third person ~ by turn ~ skip examine when nothing learned ~ merge walk ~ one chapter per room, on first visit ~ fold deaths into “Again, and again.”"}
+        {
+          "retelling": {
+            "options": ["past tense", "third person", "by turn", "skip examine when nothing learned", "merge walk", "one chapter per room, on first visit", "fold deaths into “Again, and again.”"],
+            "by_turn": true,
+            "chapters": true,
+            "fold": "“Again, and again.”"
+          }
+        }
       ],
       "body": [
         {

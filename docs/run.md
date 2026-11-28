@@ -1256,6 +1256,42 @@ diverge from its canon at a point where the Inker hid a fork (`~ inquest`
 on a Link). `inkjot check` accepts `~ inquest` with a notice; the
 interpreter does not run it yet.
 
+## The retelling
+
+```text
+:: oubliette:tug_bolt [act]
+retell: "From the bottom of the pit, Roland drew a bolt across the room with a crook of two fingers."
+
+:: retelling [retell]
+retell: past tense ~ third person ~ by turn
+~ one chapter per room, on first visit
+~ fold deaths into "Again, and again."
+--
+{retold}
+```
+
+**Lines.** A `retell: "…"` in a passage's header is kept when the passage
+happens, rendered then (`{me}`, names and pronouns as they are at that
+moment), with the turn and the room it happened in. The retelling is the
+Linker's, not the world's: a rewind or a death's fall-back does not take
+lines away; it marks them undone.
+
+**`{retold}`** tells the lines in order, as the `[retell]` passage's own
+`retell:` says:
+
+- `by turn`: the lines of one turn are one paragraph.
+- `one chapter per room, on first visit`: the first line told in a room
+  comes under a heading, the room's name.
+- `fold deaths into "Again, and again."`: each run of lines a death undid
+  (a checkpoint caught it) is told as that one line. Without it, and
+  always for what a rewind took back, undone lines are left out.
+
+`past tense`, `third person`, `merge walk` and `skip examine when nothing
+learned` are about lines for acts with no `retell:` of their own; the
+platform writes those, and the interpreter keeps the options for it.
+`inkjot check` refuses any other. The engine's `State::retelling()` is the
+same paragraphs, for a page after the ending.
+
 ## What it does not do yet
 
 It says so, by name, if a story needs one of these. It never guesses.
@@ -1267,5 +1303,7 @@ It says so, by name, if a story needs one of these. It never guesses.
 - `plus 2s when hinted` on an encounter (encounters are v0.6).
 - The rest of the input family: `pick`, `rank`, `allocate`, `number`,
   `target`, `secret`, `roll`, `act`.
-- `retell`.
+- Lines for acts with no `retell:` of their own (`merge walk`, `skip
+  examine when nothing learned`, `past tense`, `third person` in a
+  `[retell]` passage): the platform's to write.
 

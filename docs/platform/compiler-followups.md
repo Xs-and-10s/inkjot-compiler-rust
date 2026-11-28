@@ -263,3 +263,15 @@ The compiler's side is in the draft (milestone 21a). The platform's:
   offered Links once given. A "Hold" Link ends the round early.
 - Opponents now each have `hp` the view can show (`orrel.hp`,
   `sentry_a.hp`), and characters too (`ress.hp`); `x.down` when it runs out.
+
+## 19. The retelling (milestone 24a, 28 Nov)
+
+- `State::retelling()` (and a story's `{retold}` insert) is the reading
+  told back: a paragraph each, with room headings and folded deaths if the
+  Inker asked. A page after the ending is the natural home for it, and it
+  is good to share.
+- The `[retell]` passage's other options (`past tense`, `third person`,
+  `merge walk`, `skip examine when nothing learned`) are for lines the
+  platform writes, for acts the Inker gave no `retell:`. The IR carries
+  them as written, in `retelling.options`. Until the platform writes such
+  lines, the retelling has only the Inker's.

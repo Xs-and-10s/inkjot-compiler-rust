@@ -113,11 +113,13 @@ fn the_three_examples_pass() {
     }
 }
 
+/// Ex 2's `retell` was the last stretch feature; since milestone 24a none
+/// of the examples needs a notice.
 #[test]
-fn only_ex2_uses_stretch_features() {
+fn no_example_uses_stretch_features() {
     for (name, stretch) in [
         ("ex1-the-night-train", false),
-        ("ex2-the-ninefold-cell", true),
+        ("ex2-the-ninefold-cell", false),
         ("ex3-the-fall-of-the-old-regime", false),
     ] {
         let path = format!("{}/examples/{name}.twee", env!("CARGO_MANIFEST_DIR"));

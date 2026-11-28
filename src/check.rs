@@ -919,7 +919,11 @@ impl Checker {
             }
             // `spreads … ~ then set it.heat: 1`: `it` is each place reached.
             let it = i > 0 && kw == "spreads" && self.locals.insert("it".to_string());
-            self.clause_common(c, i > 0);
+            // A retelling's options are the platform's words, not conditions:
+            // `~ skip examine when nothing learned`.
+            if kw != "retell" {
+                self.clause_common(c, i > 0);
+            }
             if it {
                 self.locals.remove("it");
             }
@@ -1394,6 +1398,32 @@ impl Checker {
         };
         match kw {
             "hint" => self.strings(value, line, vcol),
+            // `retell: "Eldric pulled the ring out."`, or `retell: past
+            // tense ~ by turn …` in a `[retell]` passage.
+            "retell" if value.starts_with('"') => self.strings(value, line, vcol),
+            "retell" => {
+                let options = std::iter::once((value, line, vcol)).chain(
+                    s.clauses[1..]
+                        .iter()
+                        .map(|c| (c.text.as_str(), c.line, c.col)),
+                );
+                for (o, line, col) in options {
+                    let o = o.trim();
+                    let known = RETELLING
+                        .iter()
+                        .any(|r| o == *r || o.starts_with(&format!("{r} ")));
+                    if !known {
+                        self.err(
+                            line,
+                            col,
+                            format!(
+                                "`{o}` is not a way to retell; they are: {}",
+                                RETELLING.join(", ")
+                            ),
+                        );
+                    }
+                }
+            }
             // A passage's own title, for the Linker: `title: "The Millpond"`.
             "title" => {
                 if value.len() < 2 || !value.starts_with('"') || !value.ends_with('"') {
@@ -2550,9 +2580,8 @@ impl Checker {
         let second = words.next().unwrap_or("");
         match first {
             "present" | "echoes" | "claimants" | "passers" | "ballots" if second.is_empty() => {}
-            "retold" if second.is_empty() => {
-                *self.stretch.entry("{retold}".into()).or_default() += 1
-            }
+            // `{retold}`: the retelling, as the `[retell]` passage says.
+            "retold" if second.is_empty() => {}
             "embed" if second == "nib:" => {
                 let name = c.split('"').nth(1).unwrap_or("");
                 if name.is_empty() {

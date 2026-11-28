@@ -1,0 +1,149 @@
+//! The retelling: the reading, told back as a story.
+//!
+//! ```text
+//! :: well:sluice [act]
+//! retell: "The sluice opened, and the Well of the Eye drained away into the pit below."
+//!
+//! :: retelling [retell]
+//! retell: past tense ~ third person ~ by turn
+//! ~ one chapter per room, on first visit
+//! ~ fold deaths into "Again, and again."
+//! --
+//! {retold}
+//! ```
+//!
+//! **Lines.** A `retell: "…"` in a passage's header is kept when the passage
+//! happens, rendered then (names and pronouns as they are at that moment),
+//! with the turn and the room it happened in. The retelling is the
+//! Linker's, not the world's: a rewind or a death's fall-back does not take
+//! lines away, it marks them undone.
+//!
+//! **`{retold}`** tells the lines in order, as the `[retell]` passage's
+//! `retell:` says:
+//!
+//! - `by turn`: the lines of one turn make one paragraph.
+//! - `one chapter per room, on first visit`: the first line in a room comes
+//!   under a heading, the room's name.
+//! - `fold deaths into "Again, and again."`: each run of lines a death undid
+//!   (a checkpoint caught it) is told as that one line. Without it, and for
+//!   what a rewind took back, undone lines are left out.
+//!
+//! The rest (`past tense`, `third person`, `merge walk`, `skip examine when
+//! nothing learned`) describe lines for acts with no `retell:` of their
+//! own, which the platform writes; the interpreter keeps them in the IR and
+//! tells only the lines the Inker wrote.
+
+use super::{f, Run, R};
+use crate::json::Value;
+
+/// One line of the retelling.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Retold {
+    pub turn: u32,
+    pub room: String,
+    pub text: String,
+    /// Undone by a death (`Some(true)`, folded) or a rewind (`Some(false)`,
+    /// left out).
+    pub undone: Option<bool>,
+}
+
+impl Run {
+    /// `retell: "…"`: a line, kept now.
+    pub(super) fn retell_line(&mut self, text: &Value) -> R<()> {
+        let text = self.text_of(text)?;
+        let room = super::place_of(&self.location(&self.pov.clone())).to_string();
+        self.retold.push(Retold {
+            turn: self.chronon,
+            room,
+            text,
+            undone: None,
+        });
+        Ok(())
+    }
+
+    /// A fall-back or a rewind to a snapshot that had `kept` lines: the
+    /// lines after it are undone, by a death or not.
+    pub(super) fn undo_retold(&mut self, kept: usize, by_death: bool) {
+        for line in self.retold.iter_mut().skip(kept) {
+            line.undone.get_or_insert(by_death);
+        }
+    }
+
+    /// How the story's `[retell]` passage says to tell it.
+    fn retelling_setting(&self) -> Value {
+        for p in self.story.order.iter() {
+            for s in &self.story.passages[p].header {
+                if let Some(r) = s.get("retelling") {
+                    return r.clone();
+                }
+            }
+        }
+        Value::Null
+    }
+
+    /// The retelling, as paragraphs: what `{retold}` shows.
+    pub fn retelling(&self) -> Vec<String> {
+        let setting = self.retelling_setting();
+        let by_turn = f(&setting, "by_turn") == &Value::Bool(true);
+        let chapters = f(&setting, "chapters") == &Value::Bool(true);
+        let fold = f(&setting, "fold").as_str().map(str::to_string);
+        let mut out: Vec<String> = Vec::new();
+        let mut rooms: Vec<String> = Vec::new();
+        // The paragraph being gathered, and the turn it is of.
+        let mut para: Option<(u32, String)> = None;
+        let mut folded = false;
+        let flush = |out: &mut Vec<String>, para: &mut Option<(u32, String)>| {
+            if let Some((_, text)) = para.take() {
+                out.push(text);
+            }
+        };
+        for line in &self.retold {
+            // Left out: taken back by a rewind, or undone by a death with
+            // nothing to fold it into.
+            let shown = match line.undone {
+                None => true,
+                Some(true) => fold.is_some(),
+                Some(false) => false,
+            };
+            if !shown {
+                continue;
+            }
+            if chapters && !line.room.is_empty() && !rooms.contains(&line.room) {
+                flush(&mut out, &mut para);
+                rooms.push(line.room.clone());
+                out.push(heading(&self.label(&line.room)));
+                folded = false;
+            }
+            if line.undone == Some(true) {
+                if !folded {
+                    flush(&mut out, &mut para);
+                    out.push(fold.clone().unwrap_or_default());
+                    folded = true;
+                }
+                continue;
+            }
+            folded = false;
+            match para.as_mut() {
+                Some((turn, text)) if by_turn && *turn == line.turn => {
+                    text.push(' ');
+                    text.push_str(&line.text);
+                }
+                _ => {
+                    flush(&mut out, &mut para);
+                    para = Some((line.turn, line.text.clone()));
+                }
+            }
+        }
+        flush(&mut out, &mut para);
+        out
+    }
+}
+
+/// A room's name as a chapter heading: "The well of the eye".
+fn heading(label: &str) -> String {
+    let mut chars = label.chars();
+    match chars.next() {
+        Some(c) => c.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
