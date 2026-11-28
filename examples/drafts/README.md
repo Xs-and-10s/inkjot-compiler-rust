@@ -272,10 +272,10 @@ What it asks of milestone 23:
 | Several opponents | `encounter sentry_a, sentry_b`, `~ at opponent here` |
 | One command per ally a round | `> [[Ivo: ion bolt at {target}->…]] ~ ion_bolt ~ by ivo`, `~ one command each`, `end round` |
 | Classes as archetypes | `:: vanguard [archetype]` with its `hp` and acts |
-| Kinds of harm | `wound target 3 ~ as ion`; `~ resistance kinetic when self.armoured`, `~ weakness ion`, `~ immunity cold` |
+| Kinds of harm | `wound target 3 ~ type ion` (`~ type ion, electric` for several); `~ resistance kinetic when self.armoured`, `~ weakness ion`, `~ immunity cold` |
 | Cooldowns | `~ cooldown 3 rounds`, `ivo.cooling(frostfall)` |
 | Pattern phases | `pattern drill: … ~ while orrel.hp > 15`, `pattern unbound: … ~ by weight`, `on pattern unbound begins` |
-| A threat from the world | `unleash klaxon`, as the Key leaves its pillar |
+| A threat from the world | `unleash klaxon`, as the Key leaves its pillar: no encounter is running, so it lands at once on whatever counters are up |
 | Healing and getting up | `heal target 4`, `revive target` |
 | The lead | `lead ivo` |
 | The encounter's state | `encounter.over`, `orrel.pattern.next` |
@@ -304,12 +304,12 @@ What it asks of milestone 23:
 
 | Construct | Example |
 |---|---|
-| The kind of exchange | `encounter ben ~ as debate` (`debate` is proposed beside the decided five) |
+| The kind of exchange | `encounter ben ~ as fight`, and moves with their own: `act grant: … ~ as seduction`, so the argument turns friendly and back (`encounter.as`) |
 | Moves by weight, each once | `pattern objections: … ~ by weight ~ each once`, with `~ weight 6 ~ when …` on each threat |
 | Counters that are any tag | `~ answered by distinction, scripture, authority` |
 | Answering | `answer ben`, `threat.answered_with` |
 | Rebuttals | `hypothetical first when you.did(press_hebrews_six)` (Ex 2's `first when`) |
-| A threat from someone outside the pattern | `unleash carols_question ~ by carol`, which takes the round's place |
+| A threat from someone outside the pattern | `unleash carols_question ~ by carol ~ instead of ben`: hers, in his move's place that round |
 | Rounds | `on round begins when encounter.round == 4`, `encounter.over`, `ben.objections.done` |
 | Hints with conditions | `hint: "…" ~ when next == john_ten` |
 | `landed` | the outcome once called `hit` |

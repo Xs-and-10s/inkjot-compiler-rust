@@ -32,14 +32,15 @@ New words it asks for (see `examples/drafts/README.md`):
 
 | Word | Meaning |
 |---|---|
-| `encounter ben ~ as debate` | What kind of exchange this is: a label for conditions, the platform and reports, not separate rules. `debate` is proposed beside the decided `fight`, `negotiation`, `seduction`, `discovery`, `other` |
+| `encounter ben ~ as fight` | What kind of exchange it is, to begin with: `fight`, `negotiation`, `seduction`, `discovery` or `other`, or a list of them. A label for conditions, the platform and reports, not separate rules |
+| `act grant: … ~ as seduction` | A move with its own kind: using it makes that the encounter's kind now (`encounter.as`). A friendly argument turns from a fight to a seduction and back, move by move |
 | `pattern … ~ by weight` | The opponent's next move is the heaviest whose `when` holds, not the next in a fixed order; `~ each once` uses each up |
 | `x first when …` | As in Ex 2: a rebuttal comes before the next objection, while it holds |
 | `~ answered by scripture, distinction` | The counters that answer a threat may be any tags, not only the four of a fight |
 | `answer ben` | The Link's act answers Ben's threat this round, if one of its tags is in the threat's `answered by` (outcome `answered`) |
 | `threat.answered_with` | In `[resolve]`: the tag that answered it |
 | `landed` | The outcome once called `hit`: the threat went home |
-| `unleash x ~ by y` | A threat from outside the pattern: Carol's question, from the kitchen door. It takes the round's place |
+| `unleash x ~ by y ~ instead of ben` | A threat from outside the pattern, with `y` as its actor (the world's, without `~ by`). In an encounter it joins this round and is answered like any other; `~ instead of ben` makes it take his move's place. Outside one, it lands at once on whatever counters are already up |
 | `on round begins`, `encounter.round`, `encounter.over` | The moments and the count of an encounter's rounds |
 | `ben.objections.done` | A pattern `~ each once` with nothing left to choose |
 | `hint: "…" ~ when …` | A hint offered only while its condition holds |
@@ -65,8 +66,15 @@ the group chat. No Inquests, and no rewinds: an argument is not taken back.
 )))
 resource hints: 3 ~ shown as "things he said before"
 
+(((
+Halfway through, Carol's question: hers, not Ben's, so declared here and
+not in his margin. It takes his move's place that round.
+)))
+threat carols_question: at visitor ~ answered by analogy, concede
+~ then lower target.footing 1
+
 on round begins when encounter.round == 4
-~ then unleash carols_question ~ by carol
+~ then unleash carols_question ~ by carol ~ instead of ben
 ~ then play kitchen_door
 
 (((
@@ -74,12 +82,12 @@ What you can say. Answers are general moves; what they say depends on
 what he raised (see `porch:after`). Each is tagged with the kind of answer
 it is: Ben's objections say which kinds answer them.
 )))
-act distinguish: cost 0 ~ distinction ~ "draw a distinction"
-act scripture: cost 0 ~ scripture ~ "answer with Scripture"
-act reason: cost 0 ~ logic ~ "follow his premise to where it leads"
-act liken: cost 0 ~ analogy ~ "offer a likeness"
+act distinguish: cost 0 ~ distinction ~ as fight ~ "draw a distinction"
+act scripture: cost 0 ~ scripture ~ as fight ~ "answer with Scripture"
+act reason: cost 0 ~ logic ~ as fight ~ "follow his premise to where it leads"
+act liken: cost 0 ~ analogy ~ as seduction ~ "offer a likeness"
 act cite: cost 0 ~ authority ~ "say what the Church teaches, and where"
-act grant: cost 0 ~ concede ~ "grant what is true in it"
+act grant: cost 0 ~ concede ~ as seduction ~ "grant what is true in it"
 
 (((
 Your own case: each point is pressed once, and costs you the round, so
@@ -134,19 +142,13 @@ threat corporate: at visitor ~ answered by scripture, distinction
 threat still_a_son: at visitor ~ answered by scripture, concede
 ~ then lower target.footing 1
 
-(((
-From the kitchen door, once, halfway through: not Ben's, and not a round's.
-)))
-threat carols_question: at visitor ~ answered by analogy, concede
-~ then lower target.footing 1
-
 :: porch
 (((
 The encounter ends when he has nothing left to raise, or one of you is
 done: his conviction gone, or your case in pieces.
 )))
 encounter ben
-~ as debate
+~ as fight
 ~ round by round
 ~ acts last
 ~ until ben.objections.done or ben.conviction == 0 or visitor.footing == 0
@@ -398,6 +400,16 @@ do: "Press Hebrews 6"
 expect: ben.conviction == 5 and visitor.footing == 2
 do: "Go on"
 expect: ben.objections.next == hypothetical
+
+:: granting_a_point_turns_it_friendly [test]
+start: porch
+expect: encounter.as == fight
+do: "“All right.”"
+do: "Grant what is true in it"
+expect: encounter.as == seduction
+do: "Go on"
+do: "Draw a distinction"
+expect: encounter.as == fight
 
 :: carol_asks_halfway [test]
 start: porch
