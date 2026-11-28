@@ -127,7 +127,7 @@ fn a_round_ends_with_the_opponents_threat() {
     let s = take(&take(&start(CAVE), "Fight"), "Begin");
     assert_eq!(text(&s), ["Next: smash."]);
     let s = take(&s, "Wait");
-    assert_eq!(text(&s), ["You act.", "Told: smash/hit."]);
+    assert_eq!(text(&s), ["You act.", "Told: smash/landed."]);
     assert_eq!(s.view().now, 1);
     // Reading the next round is not an action.
     let s = take(&s, "Next round");
@@ -144,7 +144,7 @@ fn each_counter_answers_what_it_may() {
     assert_eq!(told(&soaked), "Told: smash/absorb.");
     // The roar may only be answered by a cover: stopping it does nothing.
     let roar = take(&take(&s, "Wait"), "Next round");
-    assert_eq!(told(&take(&roar, "Stop it")), "Told: roar/hit.");
+    assert_eq!(told(&take(&roar, "Stop it")), "Told: roar/landed.");
     assert_eq!(told(&take(&roar, "Brace")), "Told: roar/cover.");
 }
 
@@ -157,7 +157,7 @@ fn a_cover_lasts_until_a_threat_uses_it() {
     let s = take(&take(&s, "Next round"), "Wait");
     assert_eq!(
         told(&s),
-        "Told: roar/hit.",
+        "Told: roar/landed.",
         "the cover was used on the smash"
     );
 }
@@ -190,7 +190,7 @@ fn the_new_words_are_checked() {
     let bad = CAVE.replace("answered by prevent, block", "answered by prevent, dodge");
     assert!(errors(&bad)
         .iter()
-        .any(|e| e.contains("`dodge` is not a counter")));
+        .any(|e| e.contains("`dodge` is neither a counter nor a tag")));
     let bad = CAVE.replace("pattern moves: smash, roar", "pattern moves: smash, rour");
     assert!(errors(&bad).iter().any(|e| e.contains("`rour`")));
     let bad = CAVE.replace("encounter ogre", "encounter orge");
@@ -221,7 +221,7 @@ fn model(acts: &[usize]) -> Vec<String> {
                 covered = false;
                 "cover"
             }
-            _ => "hit",
+            _ => "landed",
         };
         out.push(format!(
             "Told: {}/{outcome}.",
@@ -249,4 +249,69 @@ proptest! {
         }
         prop_assert_eq!(seen, model(&acts));
     }
+}
+
+/// Milestone 23b: `unleash`, from the world, outside a round and in one.
+fn with_rockfall(src: &str) -> String {
+    src.replace(
+        "on absorb with shield",
+        "threat rockfall ~ at me ~ answered by cover\n~ then set me.dusty: yes\nstate dusty: no ~ belongs to character\n\non absorb with shield",
+    )
+    .replace(
+        "> [[Fight->fight]]",
+        "> [[Fight->fight]]\n> [[Shout->cave]] ~ then unleash rockfall",
+    )
+    .replace(
+        "> [[Wait->fight:act]]",
+        "> [[Wait->fight:act]]\n> [[Shout at it->fight:act]] ~ then unleash rockfall",
+    )
+}
+
+#[test]
+fn unleashed_outside_an_encounter_it_lands_at_once() {
+    let src = with_rockfall(CAVE);
+    assert_eq!(errors(&src), Vec::<String>::new());
+    let ir = inkjot::build(&src).unwrap();
+    let mut run = inkjot::run::Run::new(
+        std::sync::Arc::new(inkjot::run::Story::new(&ir).unwrap()),
+        1,
+    );
+    run.start(None, None).unwrap();
+    let shout = run
+        .choices()
+        .unwrap()
+        .into_iter()
+        .find(|(_, l)| l == "Shout")
+        .unwrap()
+        .0;
+    run.choose(&shout).unwrap();
+    let dusty = run
+        .eval(&inkjot::ir::lower_expression("ann.dusty"))
+        .unwrap();
+    assert!(dusty.truthy(), "the rocks came down at once");
+}
+
+#[test]
+fn unleashed_in_a_round_it_comes_beside_the_opponents_move() {
+    let s = take(&take(&start(&with_rockfall(CAVE)), "Fight"), "Begin");
+    let s = take(&s, "Shout at it");
+    // The rockfall comes first, and the ogre still smashes: the round
+    // tells of his.
+    assert_eq!(told(&s), "Told: smash/landed.");
+}
+
+#[test]
+fn a_kind_of_exchange_is_checked() {
+    let bad = CAVE.replace(
+        "encounter ogre ~ round by round",
+        "encounter ogre ~ as dance ~ round by round",
+    );
+    assert!(errors(&bad)
+        .iter()
+        .any(|e| e.contains("`dance` is not a kind of exchange")));
+    let good = CAVE.replace(
+        "encounter ogre ~ round by round",
+        "encounter ogre ~ as fight, negotiation ~ round by round",
+    );
+    assert_eq!(errors(&good), Vec::<String>::new());
 }

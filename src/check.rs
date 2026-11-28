@@ -919,6 +919,28 @@ impl Checker {
             if i > 0 && matches!(kw, "item" | "npc" | "character") {
                 self.actor_clause(c);
             }
+            if i > 0 && matches!(kw, "act" | "combo" | "threat" | "encounter") {
+                self.exchange_kinds(c);
+            }
+        }
+    }
+
+    /// `~ as fight`, `~ as fight, negotiation`: kinds of exchange, on an
+    /// encounter or a move in one.
+    fn exchange_kinds(&mut self, c: &Clause) {
+        if let Some(kinds) = c.text.strip_prefix("as ") {
+            for k in kinds.split(',').map(str::trim) {
+                if !EXCHANGES.contains(&k) {
+                    self.err(
+                        c.line,
+                        c.col + 3,
+                        format!(
+                            "`{k}` is not a kind of exchange; they are: {}",
+                            EXCHANGES.join(", ")
+                        ),
+                    );
+                }
+            }
         }
     }
 
@@ -1184,14 +1206,16 @@ impl Checker {
                     if let Some(who) = c.text.strip_prefix("at ") {
                         self.expr(who, c.line, c.col + 3);
                     }
+                    // A fight's counters, or any tag an act carries: a
+                    // debate is answered by `distinction` or `scripture`.
                     if let Some(kinds) = c.text.strip_prefix("answered by ") {
                         for k in kinds.split(',').map(str::trim) {
-                            if !COUNTERS.contains(&k) {
+                            if !COUNTERS.contains(&k) && !self.tags.contains(k) {
                                 self.err(
                                     c.line,
                                     c.col + 12,
                                     format!(
-                                        "`{k}` is not a counter; counters are: {}",
+                                        "`{k}` is neither a counter nor a tag on anything; counters are: {}",
                                         COUNTERS.join(", ")
                                     ),
                                 );
@@ -1382,7 +1406,7 @@ impl Checker {
                 for c in &s.clauses[1..] {
                     let words: Vec<&str> = before_when(&c.text).split_whitespace().collect();
                     match words.as_slice() {
-                        ["repeat"] | ["one", "per", "round"] => {}
+                        ["repeat"] | ["one", "per", "round"] | ["by", "weight"] | ["each", "once"] => {}
                         [threat, "first"] => self.need(threat, &["threat"], "threat", c.line, c.col),
                         [threat, "instead", "of", of] => {
                             self.need(threat, &["threat"], "threat", c.line, c.col);
@@ -1391,7 +1415,7 @@ impl Checker {
                         _ => self.err(
                             c.line,
                             c.col,
-                            "a pattern's clause is `repeat`, `one per round`, `x first when …` or `x instead of y when …`",
+                            "a pattern's clause is `repeat`, `one per round`, `by weight`, `each once`, `x first when …` or `x instead of y when …`",
                         ),
                     }
                 }
@@ -1912,12 +1936,12 @@ impl Checker {
     /// `on phase begins night`: a declared period (or the turn), and one of
     /// its names, if any.
     fn period_event(&mut self, period: &str, words: &[&str], rest: &str, line: usize, col: usize) {
-        if period != "turn" && !self.has(period, &["period"]) {
+        if period != "turn" && period != "round" && !self.has(period, &["period"]) {
             return self.err(
                 line,
                 col,
                 format!(
-                    "`{period}` is not a declared period; `on … {}` takes `turn` or a period, such as `on phase begins night`",
+                    "`{period}` is not a declared period; `on … {}` takes `turn`, `round` or a period, such as `on phase begins night`",
                     words[0]
                 ),
             );
@@ -1926,8 +1950,12 @@ impl Checker {
             return;
         };
         let name_col = col + cols(&rest[..rest.find(name).unwrap_or(0)]);
-        if period == "turn" {
-            return self.err(line, name_col, "a turn has no names: `on turn begins`");
+        if period == "turn" || period == "round" {
+            return self.err(
+                line,
+                name_col,
+                format!("a {period} has no names: `on {period} begins`"),
+            );
         }
         let names = self
             .calendar
@@ -1993,6 +2021,10 @@ impl Checker {
                     self.need(arg(2), &["item"], "item", line, col);
                 }
             }
+            // `answer ben`: whose threat this round the act answers.
+            "answer" => self.who_arg(arg(1), line, col + 7),
+            // `unleash klaxon`: a declared threat.
+            "unleash" => self.need(arg(1), &["threat"], "threat", line, col + 8),
             // Cards: `shuffle roles`, `deal 1 from roles to each hand`.
             "shuffle" => self.need(arg(1), &["deck"], "deck", line, col + 8),
             // `assert {{ target guilty }} in findings`: a fact, kept in a base.

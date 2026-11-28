@@ -7953,6 +7953,8 @@
           "pattern": "rhyme",
           "steps": ["flame", "frost", "blink", "sunfall"],
           "repeat": true,
+          "by_weight": false,
+          "each_once": false,
           "first": [
             {
               "threat": "recall",
@@ -9633,7 +9635,7 @@
                       {
                         "get": ["threat", "outcome"]
                       },
-                      "hit"
+                      "landed"
                     ]
                   }
                 ]
@@ -9735,7 +9737,7 @@
                       {
                         "get": ["threat", "outcome"]
                       },
-                      "hit"
+                      "landed"
                     ]
                   }
                 ]
@@ -9769,7 +9771,7 @@
                       {
                         "get": ["threat", "outcome"]
                       },
-                      "hit"
+                      "landed"
                     ]
                   }
                 ]
@@ -9837,7 +9839,7 @@
                       {
                         "get": ["threat", "outcome"]
                       },
-                      "hit"
+                      "landed"
                     ]
                   }
                 ]
@@ -9871,7 +9873,7 @@
                       {
                         "get": ["threat", "outcome"]
                       },
-                      "hit"
+                      "landed"
                     ]
                   }
                 ]

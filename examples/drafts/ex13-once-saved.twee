@@ -18,8 +18,8 @@ Trent, that the justified can lose grace by mortal sin, and that
 perseverance to the end is a gift no one may promise himself. Neither of
 you is angry. Both of you mean to win.
 
-A draft for milestone 23, written before the words it needs exist. It is
-an encounter that is not a fight: objections are threats, answers are
+Written for milestone 23 before the words it needs existed; since 23b it
+runs (`tests/ex13_play.rs`). It is an encounter that is not a fight: objections are threats, answers are
 counters, and what is at stake is two values on Ben (how sure he is, and
 how well he understands you) and one on you (how well your case stands).
 
@@ -28,7 +28,7 @@ in the King James. Yours is from Trent's decree on justification (1547),
 St Thomas, and Cornelius à Lapide, with the Douay-Rheims. A win should
 mean something.
 
-New words it asks for (see `examples/drafts/README.md`):
+The words it brought in (see `docs/run.md`, Encounters):
 
 | Word | Meaning |
 |---|---|
@@ -51,9 +51,14 @@ ages: 12..
 mode: solo
 pov: visitor
 start: porch
+(((
+Every answer is a round: Ben's objection, then what you say to it.
+Reading the next round costs nothing.
+)))
+clock: 0.. ~ each action ~ shown as "round"
 
 character visitor: "you" ~ selectable ~ custom ~ pronouns chosen
-~ state footing: 3 ~ shown as "how well your case stands"
+stat footing: 3 ~ shown as "how well your case stands"
 npc ben: "Ben" ~ pronouns he ~ in porch
 npc carol: "Carol" ~ pronouns she ~ in kitchen
 
@@ -82,24 +87,24 @@ What you can say. Answers are general moves; what they say depends on
 what he raised (see `porch:after`). Each is tagged with the kind of answer
 it is: Ben's objections say which kinds answer them.
 )))
-act distinguish: cost 0 ~ distinction ~ as fight ~ "draw a distinction"
-act scripture: cost 0 ~ scripture ~ as fight ~ "answer with Scripture"
-act reason: cost 0 ~ logic ~ as fight ~ "follow his premise to where it leads"
-act liken: cost 0 ~ analogy ~ as seduction ~ "offer a likeness"
-act cite: cost 0 ~ authority ~ "say what the Church teaches, and where"
-act grant: cost 0 ~ concede ~ as seduction ~ "grant what is true in it"
+act distinguish ~ distinction ~ as fight ~ "draw a distinction"
+act scripture ~ scripture ~ as fight ~ "answer with Scripture"
+act reason ~ logic ~ as fight ~ "follow his premise to where it leads"
+act liken ~ analogy ~ as seduction ~ "offer a likeness"
+act cite ~ authority ~ "say what the Church teaches, and where"
+act grant ~ concede ~ as seduction ~ "grant what is true in it"
 
 (((
 Your own case: each point is pressed once, and costs you the round, so
 the objection he has just raised goes unanswered.
 )))
-act press_hebrews_six: cost 0 ~ press ~ "Hebrews 6:4-6"
-act press_hebrews_ten: cost 0 ~ press ~ "Hebrews 10:26"
-act press_john_fifteen: cost 0 ~ press ~ "John 15:6"
-act press_romans_eleven: cost 0 ~ press ~ "Romans 11:20-22"
-act press_ezekiel: cost 0 ~ press ~ "Ezekiel 18:24"
-act press_prodigal: cost 0 ~ press ~ "Luke 15:24"
-act press_paul: cost 0 ~ press ~ "1 Corinthians 9:27"
+act press_hebrews_six ~ press ~ "Hebrews 6:4-6"
+act press_hebrews_ten ~ press ~ "Hebrews 10:26"
+act press_john_fifteen ~ press ~ "John 15:6"
+act press_romans_eleven ~ press ~ "Romans 11:20-22"
+act press_ezekiel ~ press ~ "Ezekiel 18:24"
+act press_prodigal ~ press ~ "Luke 15:24"
+act press_paul ~ press ~ "1 Corinthians 9:27"
 
 :: ben_argues [npc]
 (((
@@ -108,8 +113,8 @@ Hebrews again. How well he understands you: 0, he thinks you believe in
 salvation by works; 5, he could state your view in words you would sign.
 )))
 --
-stat conviction: 6 ~ 0..=6
-stat understanding: 0 ~ 0..=5
+stat conviction: 6
+stat understanding: 0
 
 pattern objections: john_ten, romans_eight, sealed, by_works, assurance, never_of_us ~ by weight ~ each once ~ one per round
 ~ hypothetical first when you.did(press_hebrews_six)
@@ -142,7 +147,7 @@ threat corporate: at visitor ~ answered by scripture, distinction
 threat still_a_son: at visitor ~ answered by scripture, concede
 ~ then lower target.footing 1
 
-:: porch
+:: porch [encounter]
 (((
 The encounter ends when he has nothing left to raise, or one of you is
 done: his conviction gone, or your case in pieces.
@@ -151,7 +156,7 @@ encounter ben
 ~ as fight
 ~ round by round
 ~ acts last
-~ until ben.objections.done or ben.conviction == 0 or visitor.footing == 0
+~ until ben.objections.done or ben.conviction <= 0 or visitor.footing <= 0
 --
 The porch light is the only light for a mile. Inside, someone has started the dishes, and the football is on with nobody watching it.
 
@@ -164,12 +169,12 @@ Ben puts his feet up on the rail. “So. Aunt Ruth says you think a man can be s
 
 :: porch:round [round]
 let next: ben.objections.next
-hint: "At Grandpa’s funeral he said: “Once in His hand, always in His hand. Nobody can take him out.” He means nobody at all." ~ when next == john_ten
-hint: "In the group chat he posted Romans 8 with “NOTHING” in capitals. Notice what the list leaves out." ~ when next == romans_eight
-hint: "At Easter he called the Spirit “God’s down payment.” Ask him what Ephesians 4:30 tells you not to do to the seal." ~ when next == sealed
-hint: "He thinks you believe in earning it. Say first what you agree on: grace, all grace, from first to last." ~ when next == by_works
-hint: "He says he knows he is saved. Ask what Paul said he knew about himself." ~ when next == assurance
-hint: "His answer to every apostate is that they never really believed. Ask whether he could ever tell, from the inside." ~ when next == never_of_us
+hint: "At Grandpa’s funeral he said: “Once in His hand, always in His hand. Nobody can take him out.” He means nobody at all." ~ when ben.objections.next == john_ten
+hint: "In the group chat he posted Romans 8 with “NOTHING” in capitals. Notice what the list leaves out." ~ when ben.objections.next == romans_eight
+hint: "At Easter he called the Spirit “God’s down payment.” Ask him what Ephesians 4:30 tells you not to do to the seal." ~ when ben.objections.next == sealed
+hint: "He thinks you believe in earning it. Say first what you agree on: grace, all grace, from first to last." ~ when ben.objections.next == by_works
+hint: "He says he knows he is saved. Ask what Paul said he knew about himself." ~ when ben.objections.next == assurance
+hint: "His answer to every apostate is that they never really believed. Ask whether he could ever tell, from the inside." ~ when ben.objections.next == never_of_us
 --
 [if next == john_ten]
 “John ten,” Ben says. “*My sheep hear my voice, and I know them, and they follow me: and I give unto them eternal life; and they shall never perish, neither shall any man pluck them out of my hand.* Never. Eternal. If you can lose it, it wasn’t eternal, it was temporary life with good marketing.”
@@ -202,32 +207,31 @@ hint: "His answer to every apostate is that they never really believed. Ask whet
 “The prodigal never stopped being a son. That’s my whole point. He was in a pigpen and he was still his father’s boy.”
 
 [end]
-> ~ cost 0
-> [[Draw a distinction->porch:after]] ~ distinguish ~ then answer ben
-> [[Answer with Scripture->porch:after]] ~ scripture ~ then answer ben
-> [[Follow his premise to where it leads->porch:after]] ~ reason ~ then answer ben
-> [[Offer a likeness->porch:after]] ~ liken ~ then answer ben
-> [[Say what the Church teaches->porch:after]] ~ cite ~ then answer ben
-> [[Grant what is true in it->porch:after]] ~ grant ~ then answer ben
+> [[Draw a distinction->porch:answer]] ~ distinguish ~ then answer ben
+> [[Answer with Scripture->porch:answer]] ~ scripture ~ then answer ben
+> [[Follow his premise to where it leads->porch:answer]] ~ reason ~ then answer ben
+> [[Offer a likeness->porch:answer]] ~ liken ~ then answer ben
+> [[Say what the Church teaches->porch:answer]] ~ cite ~ then answer ben
+> [[Grant what is true in it->porch:answer]] ~ grant ~ then answer ben
 
-> ~ cost 0
-> [[Press Hebrews 6->porch:after]] ~ press_hebrews_six ~ once ~ then lower ben.conviction 1
-> [[Press Hebrews 10->porch:after]] ~ press_hebrews_ten ~ once ~ then lower ben.conviction 1
-> [[Press John 15->porch:after]] ~ press_john_fifteen ~ once ~ then lower ben.conviction 1
-> [[Press Romans 11->porch:after]] ~ press_romans_eleven ~ once ~ then lower ben.conviction 1
-> [[Press Ezekiel 18->porch:after]] ~ press_ezekiel ~ once ~ then lower ben.conviction 1
-> [[Press the prodigal son->porch:after]] ~ press_prodigal ~ once ~ then lower ben.conviction 1
-> [[Press Paul on himself->porch:after]] ~ press_paul ~ once ~ then lower ben.conviction 1
+> [[Press Hebrews 6->porch:press]] ~ press_hebrews_six ~ once ~ then lower ben.conviction 1
+> [[Press Hebrews 10->porch:press]] ~ press_hebrews_ten ~ once ~ then lower ben.conviction 1
+> [[Press John 15->porch:press]] ~ press_john_fifteen ~ once ~ then lower ben.conviction 1
+> [[Press Romans 11->porch:press]] ~ press_romans_eleven ~ once ~ then lower ben.conviction 1
+> [[Press Ezekiel 18->porch:press]] ~ press_ezekiel ~ once ~ then lower ben.conviction 1
+> [[Press the prodigal son->porch:press]] ~ press_prodigal ~ once ~ then lower ben.conviction 1
+> [[Press Paul on himself->porch:press]] ~ press_paul ~ once ~ then lower ben.conviction 1
 
-:: porch:after [resolve]
+:: porch:answer [act]
 (((
-Scoring, by what answered him. A good answer moves him; citing the Church,
-or granting his point, helps him understand you without moving him; an
-objection left standing costs you.
+What you say is told with what came of it, in `porch:after`.
 )))
-lower ben.conviction 1 when threat.outcome == answered and threat.answered_with in [distinction, scripture, logic, analogy]
-raise ben.understanding 1 when threat.outcome == answered
-raise ben.understanding 1 when threat.outcome == answered and threat.answered_with in [authority, concede]
+--
+
+:: porch:press [act]
+(((
+A point of your own, pressed while his objection waits.
+)))
 --
 [if you.did(press_hebrews_six)]
 You read it to him: *For it is impossible for those who were once illuminated, have tasted also the heavenly gift, and were made partakers of the Holy Ghost … and are fallen away: to be renewed again to penance.* “Illuminated. Tasted. Partakers of the Holy Ghost. That’s not a man who was never saved.”
@@ -250,6 +254,20 @@ You read it to him: *For it is impossible for those who were once illuminated, h
 [if you.did(press_paul)]
 *I chastise my body, and bring it into subjection: lest perhaps, when I have preached to others, I myself should become a castaway.* “If Paul could say that about himself, can you or I be surer than Paul?”
 
+:: porch:after [resolve]
+(((
+Scoring, by what answered him. A good answer moves him; citing the Church,
+or granting his point, helps him understand you without moving him; an
+objection left standing costs you.
+
+When it is over, the outcome: defend your position (your case still
+stands), convince him (his certainty shaken), both, a tie, or a loss. How
+well he understands you colours each.
+)))
+lower ben.conviction 1 when threat.outcome == answered and threat.answered_with in [distinction, scripture, logic, analogy]
+raise ben.understanding 1 when threat.outcome == answered
+raise ben.understanding 1 when threat.outcome == answered and threat.answered_with in [authority, concede]
+--
 [if threat.outcome == answered and threat.name == john_ten and threat.answered_with == distinction]
 “No one can pluck them out,” you say. “No one else. It says nothing about the sheep that stops hearing and stops following. Read the verse before: *my sheep hear my voice … and they follow me.* It’s the ones who follow.”
 
@@ -314,8 +332,12 @@ You start to answer, and stop. Ben lets the silence sit, kindly, which is worse.
 “It’s like being married,” you tell Carol. “He doesn’t stop being faithful to me. I could still walk out. I’m not planning on it.” Carol laughs, and Ben looks at you differently.
 
 [end]
-> [[Go on->porch:round]] ~ cost 0 ~ when not encounter.over
-> [[Let it rest->ending]] ~ cost 0 ~ when encounter.over
+> [[Go on->porch:round]] ~ when not encounter.over
+> [[Let it rest->both]] ~ when encounter.over and visitor.footing >= 2 and ben.conviction <= 2
+> [[Let it rest->defended]] ~ when encounter.over and visitor.footing >= 2 and ben.conviction > 2
+> [[Let it rest->convinced]] ~ when encounter.over and visitor.footing == 1 and ben.conviction <= 2
+> [[Let it rest->tie]] ~ when encounter.over and visitor.footing == 1 and ben.conviction > 2
+> [[Let it rest->lost]] ~ when encounter.over and visitor.footing <= 0
 
 :: kitchen_door
 (((
@@ -325,29 +347,6 @@ takes this round's place (Ben lets her ask).
 )))
 --
 “Can I ask something?” Carol says. “If somebody we love stops believing, was he never saved, or did he lose it? Because I’d like to know which one to pray for.”
-
-:: ending
-(((
-Outcome tiers: defend your position (your case still stands), convince
-him (his certainty shaken), both, a tie, or a loss. How well he
-understands you colours each.
-)))
---
-[if visitor.footing >= 2 and ben.conviction <= 2]
-{embed nib: "both"}
-
-[if visitor.footing >= 2 and ben.conviction > 2]
-{embed nib: "defended"}
-
-[if visitor.footing < 2 and ben.conviction <= 2]
-{embed nib: "convinced"}
-
-[if visitor.footing == 1 and ben.conviction > 2]
-{embed nib: "tie"}
-
-[if visitor.footing == 0]
-{embed nib: "lost"}
-
 :: both [ending]
 --
 Ben is quiet for a long time. “I’m going to read Hebrews again,” he says finally. “Don’t look so pleased.” You weren’t, much. You were thinking that he argued it better than most priests you know.
@@ -419,6 +418,9 @@ do: "Go on"
 do: "Grant what is true in it"
 do: "Go on"
 do: "Grant what is true in it"
-do: "Go on"
-expect: threat.name == carols_question
 expect text: "which one to pray for"
+do: "Go on"
+expect: ben.objections.next == carols_question
+do: "Offer a likeness"
+expect: threat.name == carols_question and threat.outcome == answered
+expect text: "It’s like being married"
