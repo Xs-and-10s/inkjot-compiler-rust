@@ -123,6 +123,17 @@ The plan agreed on 20 Nov 2026, after the platform's first slice:
      general words (`~ as`, `unleash`, `landed`, moves by weight, counters
      as tags, `answer`) until Ex 13 runs; 23c, what Ex 11 adds (several
      opponents, commands, kinds of harm, cooldowns, phases) until it runs.
+     Decided 28 Nov 2026: `~ as` is the encounter's kind to begin with
+     (`fight`, `negotiation`, `seduction`, `discovery`, `other`, or a
+     list), and a move may carry its own (`act grant: … ~ as seduction`),
+     which becomes the kind now (`encounter.as`); no `debate` and no
+     `none`. Damage has a `~ type ion` (`~ type ion, electric`), met by
+     `~ resistance`, `~ weakness`, `~ immunity`. `answer ben` answers a
+     threat `answered by` one of the act's tags. `unleash x` raises a
+     threat now: in an encounter it joins the round, beside the
+     opponent's move (`~ instead of ben` takes its place); outside one it
+     lands at once on the counters already up; `~ by carol` names its
+     actor, else the world's. Ex 11's party is Ress, Ivo, Tam and Quill.
    - 24, **close v0.6**: `retell`, `define` step 2 if it still earns its
      place, the IR frozen, release v0.6.0. **Then the platform**, with
      v0.7 alongside.
