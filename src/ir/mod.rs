@@ -154,7 +154,35 @@ pub(super) fn timing(text: &str) -> Option<(&'static str, Value, Option<Value>)>
 /// ~ for 4 turns`. A `when` on the clause joins the effect's own. `false`
 /// if `text` is not a timing clause.
 pub(super) fn time_effect(effect: Option<&mut Value>, text: &str) -> bool {
-    let (Some(Value::Obj(pairs)), Some((key, n, when))) = (effect, timing(text)) else {
+    let Some(Value::Obj(pairs)) = effect else {
+        return false;
+    };
+    // What the effect before it is said to be, or by whom: `~ then unleash
+    // carols_question ~ by carol ~ instead of ben`, `~ then wound target 3
+    // ~ type ion`.
+    let verb = pairs
+        .iter()
+        .find(|(k, _)| k == "do")
+        .and_then(|(_, v)| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let t = text.trim();
+    let said = match (verb.as_str(), t.split_once(' ')) {
+        ("unleash", Some(("by", who))) => Some(("by", Value::str(who.trim()))),
+        ("unleash", Some(("instead", rest))) => rest
+            .trim()
+            .strip_prefix("of ")
+            .map(|who| ("instead_of", Value::str(who.trim()))),
+        ("wound", Some(("type", types))) => {
+            Some(("type", strings(types.split(',').map(str::trim))))
+        }
+        _ => None,
+    };
+    if let Some((key, value)) = said {
+        pairs.push((key.to_string(), value));
+        return true;
+    }
+    let Some((key, n, when)) = timing(text) else {
         return false;
     };
     pairs.push((key.to_string(), n));
@@ -197,6 +225,8 @@ fn along(effect: &mut Value, text: &str) -> bool {
 fn pattern(s: &Stmt, rest: &str) -> Value {
     let (name, steps) = rest.split_once(':').unwrap_or((rest, ""));
     let mut repeat = false;
+    let mut by_weight = false;
+    let mut each_once = false;
     let mut first = Vec::new();
     let mut instead = Vec::new();
     for c in &s.clauses[1..] {
@@ -205,6 +235,8 @@ fn pattern(s: &Stmt, rest: &str) -> Value {
         let when = when.unwrap_or(Value::Null);
         match words.as_slice() {
             ["repeat"] => repeat = true,
+            ["by", "weight"] => by_weight = true,
+            ["each", "once"] => each_once = true,
             [threat, "first"] => first.push(Value::obj([
                 ("threat", Value::str(*threat)),
                 ("when", when),
@@ -224,6 +256,8 @@ fn pattern(s: &Stmt, rest: &str) -> Value {
             strings(steps.split(',').map(str::trim).filter(|t| !t.is_empty())),
         ),
         ("repeat", Value::Bool(repeat)),
+        ("by_weight", Value::Bool(by_weight)),
+        ("each_once", Value::Bool(each_once)),
         ("first", Value::Arr(first)),
         ("instead", Value::Arr(instead)),
     ])

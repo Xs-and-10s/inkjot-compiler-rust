@@ -797,6 +797,8 @@ pub struct Run {
     closures: BTreeMap<(String, String), Arc<inklog::Worked>>,
     /// While a `never` is checked: note which facts each solution used.
     tracing: bool,
+    /// The act of the Link being taken: what `answer ben` answers with.
+    acting: Option<String>,
     /// A Link `~ for cohort` brings the table to a passage whose header has
     /// run once, for the one who took it: the others arrive with its `let`s
     /// as they were, and its effects are not done again.
@@ -906,6 +908,7 @@ impl Run {
             finale_now: None,
             closures: BTreeMap::new(),
             tracing: false,
+            acting: None,
             table_arrival: None,
             votes: BTreeMap::new(),
             chose: BTreeSet::new(),
@@ -1044,6 +1047,19 @@ impl Run {
                         None => {
                             self.vals.insert(id.clone(), v);
                         }
+                    }
+                }
+                // `stat footing: 3` in the config: each character's, from
+                // the start. (One in an opponent's margin is the
+                // opponent's, set as the encounter begins.)
+                "stat" if d.home.is_none() => {
+                    let v = match self.constant(field("range")) {
+                        V::Range { lo, .. } => V::Num(lo.unwrap_or(0.0)),
+                        V::Null => continue,
+                        v => v,
+                    };
+                    for c in &characters {
+                        self.vals.entry(format!("{c}.{id}")).or_insert(v.clone());
                     }
                 }
                 "resource" => {
@@ -2010,6 +2026,8 @@ impl Run {
         // voter with more to choose stays.
         let voting = Self::consensus_of(link).is_some();
         let chosen_all = !voting || self.cast_vote(link);
+        // The act being done: what `answer ben` answers with.
+        self.acting = f(link, "act").as_str().map(str::to_string);
         if !voting {
             let effects = f(link, "effects").as_arr().unwrap_or(&[]).to_vec();
             self.with_link(link, |run| {
@@ -2035,13 +2053,17 @@ impl Run {
             }
             _ => BTreeMap::new(),
         };
-        // `you.did(ask)`, for the NPCs who see it this turn.
+        // `you.did(ask)`, for the NPCs who see it this turn; and in an
+        // encounter, a move `~ as seduction`.
         if let Some(act) = f(link, "act").as_str() {
             self.did
                 .entry(actor.clone())
                 .or_default()
                 .insert(act.to_string());
             self.did_with = params.clone();
+            if self.encounter.is_some() {
+                self.move_as(act);
+            }
         }
         match f(link, "kind").as_str() {
             Some("walk") => {
@@ -2257,7 +2279,7 @@ impl Run {
         // ends it.
         let is_act = p.tags.iter().any(|t| t == "act");
         if p.tags.iter().any(|t| t == "encounter") && !self.in_encounter(passage) {
-            self.begin_encounter(passage);
+            self.begin_encounter(passage)?;
         } else if self.encounter.is_some() && !self.in_encounter(passage) && !is_act {
             self.encounter = None;
         }
@@ -3457,6 +3479,19 @@ impl Run {
                     self.destroy_item(&item);
                 }
             }
+            // `answer ben`: the act being done answers his threat.
+            "answer" => {
+                let opp = self.who(args.first().unwrap_or(&Value::Null))?;
+                let act = self.acting.clone();
+                self.answer_threat(&opp, act.as_deref());
+            }
+            // `unleash klaxon`, `unleash carols_question ~ by carol ~
+            // instead of ben`.
+            "unleash" => {
+                let by = f(e, "by").as_str().map(str::to_string);
+                let instead = f(e, "instead_of").as_str().map(str::to_string);
+                self.unleash(&word(0), by, instead)?;
+            }
             // Counters, and what the Linkers do to the opponent (encounter.rs).
             "prevent" | "block" | "cover" | "absorb" | "pin" | "skip" | "end" => {
                 self.counter(f(e, "do").as_str().unwrap_or(""), &args)?
@@ -4420,6 +4455,7 @@ impl Run {
         let story = Arc::clone(&self.story);
         Ok(match (id.as_str(), m) {
             ("threat", _) if self.encounter.is_some() => self.threat_member(m),
+            ("encounter", _) => self.encounter_member(m),
             ("clock", "now") => V::Num(f64::from(self.when())),
             // `syndicate.mafia`: a column of the row drawn.
             (_, _) if story.column(&id, m).is_some() => {
@@ -4525,8 +4561,14 @@ impl Run {
             ),
             (_, "watched") => V::Bool(self.watched(&id)?),
             (_, "offstage") => V::Bool(self.offstage(&id)?),
-            // `hask.rhyme`: the opponent's pattern; `hask.rhyme.next`.
+            // `hask.rhyme`: the opponent's pattern; `hask.rhyme.next`;
+            // `ben.objections.done`.
             (_, _) if self.is_pattern(m) && story.kind(&id).is_some() => V::Id(format!("{id}.{m}")),
+            (_, "done") if id.split_once('.').is_some_and(|(_, p)| self.is_pattern(p)) => {
+                let opp = id.split_once('.').map(|(o, _)| o).unwrap_or_default();
+                let opp = opp.to_string();
+                V::Bool(self.pattern_done(&opp)?)
+            }
             (_, "next") if id.split_once('.').is_some_and(|(_, p)| self.is_pattern(p)) => {
                 let opp = id
                     .split_once('.')

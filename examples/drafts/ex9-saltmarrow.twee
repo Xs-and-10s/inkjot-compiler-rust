@@ -1138,13 +1138,13 @@ lower warden.salt 1 when sluice_open and warden.in(wardens_hall)
 set warden.unmade: yes when warden.salt == 0
 set warden.roused: no when warden.salt == 0
 --
-[if threat.name == crush and threat.outcome == hit]
+[if threat.name == crush and threat.outcome == landed]
 A fist of salt the size of a bucket. You are on the floor, and do not remember getting there.
 
-[if threat.name == grasp and threat.outcome == hit]
+[if threat.name == grasp and threat.outcome == landed]
 It takes you round the middle. You cannot run.
 
-[if threat.name == douse and threat.outcome == hit]
+[if threat.name == douse and threat.outcome == landed]
 It breathes brine at you, and your lamp goes out.
 
 [if threat.outcome == cover]

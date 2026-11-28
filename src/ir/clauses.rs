@@ -159,6 +159,9 @@ const PATTERNS: &[Pattern] = &[
     p(&["deflects"], "deflects", Shape::Ids),
     p(&["absorbs"], "absorbs", Shape::Ids),
     p(&["answered", "by"], "answered_by", Shape::Ids),
+    // `encounter ben ~ as fight`, `act grant: … ~ as seduction`: what kind
+    // of exchange it is.
+    p(&["as"], "as", Shape::Ids),
     p(&["fails", "when"], "fails_when", Shape::Expr),
     p(&["on", "fail:"], "on_fail", Shape::Effect),
     p(&["acts", "last"], "acts_last", Shape::Flag),
