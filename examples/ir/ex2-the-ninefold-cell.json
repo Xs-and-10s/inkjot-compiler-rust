@@ -7955,6 +7955,7 @@
           "repeat": true,
           "by_weight": false,
           "each_once": false,
+          "while": null,
           "first": [
             {
               "threat": "recall",
@@ -8129,6 +8130,7 @@
       "header": [
         {
           "encounter": "hask",
+          "opponents": ["hask"],
           "round_by_round": true,
           "countdown": "3s per act",
           "plus": "2s when me.asked_hint",

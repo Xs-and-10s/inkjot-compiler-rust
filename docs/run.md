@@ -923,6 +923,59 @@ sets `hask.pinned` for the round.
 **Counters last the round**, except `cover`, which lasts until a threat
 uses it, or `~ for N turns`.
 
+### A party, several opponents, and kinds of harm
+
+```text
+pov: ress, ivo, tam, quill
+character ivo: "Ivo" ~ like arcanist ~ selectable ~ follows me
+archetype sentry ~ resistance kinetic ~ weakness ion ~ immunity cold
+npc orrel: "Prefect Orrel" ~ in lift ~ state armoured: yes
+~ resistance kinetic when self.armoured
+
+:: arcanist [archetype]
+stat hp: 8
+act frostfall ~ cooldown 2 rounds ~ then wound all(opponent, in: here) 2 ~ type cold
+
+:: lift [encounter]
+encounter orrel, sentry_a, sentry_b ~ as fight ~ round by round ~ one command each
+```
+
+**Several opponents.** `encounter orrel, sentry_a, sentry_b` names them
+all; each takes its move every round, in the order named, while it stands
+in the encounter's place and is not down (one with no place of its own is
+always there). `opponent` is the kind of those still standing: `~ at
+opponent here`, `all(opponent, in: here)`. `threat.*` tells of the first's.
+A threat aimed at no one (`one(character, where: not it.down)` with
+everyone down) comes to nothing: `fail`.
+
+**A party.** The povs are the party; a pov with no start of its own
+begins where the story does, and `~ follows me` keeps them with the lead.
+`~ by ivo` on a Link makes it Ivo's command (as `~ order ivo` does).
+Under `~ one command each`, every member not down gives one a round, and
+the round goes on when all have, or when the lead says `end round`; a
+member's commands are not offered once he has given his, nor while he is
+down. `lead ivo` passes the lead: the pov is Ivo from then on.
+
+**Classes.** An archetype's margin `stat hp: 14` gives everything like it
+its own `hp` from the start. With `resource hp`, none left is death (Ex
+2); an `hp` stat that runs out is `x.down`, until `heal target 4` (back up
+to its start) or `revive target` (up again, with half).
+
+**Kinds of harm.** `wound target 3 ~ type ion` (`~ type ion, electric`
+for several). `~ resistance kinetic` halves it (rounded down), `~
+weakness ion` doubles it, `~ immunity cold` stops it; each may say `when`,
+asked with `self` as the one hurt, and an archetype's count for everything
+like it.
+
+**Cooldowns.** An act or threat `~ cooldown 3 rounds`, once used, waits
+three rounds before it may come again; `ivo.cooling(frostfall)` holds
+meanwhile, and the Link is not offered.
+
+**Phases.** An opponent with several patterns follows the first whose `~
+while` holds (`pattern unbound: … ~ by weight ~ while orrel.hp <= 15`);
+`on pattern unbound begins` fires when it takes over, and `orrel.pattern`
+is the one in play (`orrel.pattern.next`). A threat `~ once` comes once.
+
 **`unleash`** lets a threat loose from outside the pattern. `unleash
 klaxon` is the world's (its effects' `actor` is nobody); `unleash
 carols_question ~ by carol` is Carol's. In an encounter, it joins the

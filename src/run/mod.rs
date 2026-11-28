@@ -799,6 +799,10 @@ pub struct Run {
     tracing: bool,
     /// The act of the Link being taken: what `answer ben` answers with.
     acting: Option<String>,
+    /// What each `hp` (and any stat) was at the start: `heal` stops there.
+    pub(super) full: BTreeMap<String, f64>,
+    /// `lead ivo` during a Link's effects: the pov once they are done.
+    leading: Option<String>,
     /// A Link `~ for cohort` brings the table to a passage whose header has
     /// run once, for the one who took it: the others arrive with its `let`s
     /// as they were, and its effects are not done again.
@@ -909,6 +913,8 @@ impl Run {
             closures: BTreeMap::new(),
             tracing: false,
             acting: None,
+            full: BTreeMap::new(),
+            leading: None,
             table_arrival: None,
             votes: BTreeMap::new(),
             chose: BTreeSet::new(),
@@ -1123,6 +1129,40 @@ impl Run {
         for (who, at) in &story.start_for {
             self.at.insert(who.clone(), at.clone());
         }
+        // `:: vanguard [archetype]` with `stat hp: 14`: every one like it
+        // has its own, from the start.
+        for name in story.order.clone() {
+            let p = &story.passages[&name];
+            if !p.tags.iter().any(|t| t == "archetype") {
+                continue;
+            }
+            let members: Vec<String> = story
+                .decls
+                .iter()
+                .filter(|(_, d)| f(&d.fields, "like").as_str() == Some(name.as_str()))
+                .map(|(id, _)| id.clone())
+                .collect();
+            for s in p
+                .header
+                .iter()
+                .filter(|s| f(s, "declare").as_str() == Some("stat"))
+            {
+                let id = f(s, "id").as_str().unwrap_or("");
+                let v = match self.constant(f(s, "range")) {
+                    V::Range { lo, .. } => V::Num(lo.unwrap_or(0.0)),
+                    v => v,
+                };
+                for m in &members {
+                    self.vals.entry(format!("{m}.{id}")).or_insert(v.clone());
+                }
+            }
+        }
+        // What each stat was at the start: `heal` stops there.
+        for (key, v) in &self.vals {
+            if let Some(n) = v.num() {
+                self.full.insert(key.clone(), n);
+            }
+        }
     }
 
     /// A value from a declaration, which is a constant: `no`, `3`, `2..=4`.
@@ -1181,6 +1221,14 @@ impl Run {
             })?;
         }
         self.enter(&passage, BTreeMap::new())?;
+        // Alone, a pov with no start of its own (`start: oubliette for
+        // roland`) begins where the story does: Ex 11's party, together.
+        if self.order.is_empty() {
+            let here = self.here().to_string();
+            for p in self.story.povs.clone() {
+                self.at.entry(p).or_insert_with(|| here.clone());
+            }
+        }
         // The log begins where play does.
         self.history = vec![Arc::new(self.snapshot())];
         Ok(())
@@ -1431,6 +1479,16 @@ impl Run {
     /// that fits, with `target` set to it: `lamp->here@lamp`. Any other
     /// Link is itself.
     fn expand(&mut self, link: &Value) -> R<Vec<Value>> {
+        // `~ by ivo` names who does it, as `~ order ivo` does; `~ by ledge`
+        // on a walk is the way.
+        let by = f(link, "by").as_str().unwrap_or("");
+        if matches!(self.story.kind(by), Some("character" | "npc")) && link.get("order").is_none() {
+            let mut ordered = link.clone();
+            if let Value::Obj(pairs) = &mut ordered {
+                pairs.push(("order".into(), Value::str(by)));
+            }
+            return self.expand(&ordered);
+        }
         let Some(at) = link.get("at") else {
             return Ok(vec![link.clone()]);
         };
@@ -1647,6 +1705,30 @@ impl Run {
         if !self.may_vote(link) {
             return Ok(false);
         }
+        // In an encounter: a party member's command, `~ by ivo`, once a
+        // round under `~ one command each`, and not while he is down; an
+        // act still cooling down is not offered.
+        if let (Some(doer), Some(e)) = (f(link, "order").as_str(), self.encounter.as_ref()) {
+            let doer = doer.to_string();
+            let commands = self
+                .story
+                .passages
+                .get(&e.passage)
+                .and_then(|p| p.header.iter().find(|s| s.get("encounter").is_some()))
+                .is_some_and(|s| f(s, "one_command_each") == &Value::Bool(true));
+            if commands && !e.over && (e.commanded.contains(&doer) || e.round_ended) {
+                return Ok(false);
+            }
+            if self.member(&V::Id(doer.clone()), "down")?.truthy() {
+                return Ok(false);
+            }
+        }
+        if let Some(act) = f(link, "act").as_str() {
+            let doer = f(link, "order").as_str().unwrap_or(&self.pov).to_string();
+            if self.cooling(&doer, act) {
+                return Ok(false);
+            }
+        }
         // Already reached for, and waiting to be settled.
         if self.claimed(link) {
             return Ok(false);
@@ -1847,7 +1929,10 @@ impl Run {
             && !self.waited
             && f(link, "target").as_str() != Some("rewind")
             && self.turn_is_over()?;
-        if over || (self.each_action() && !free && playing && !self.waited) {
+        // `~ one command each`: the round ends when every able member of
+        // the party has given theirs, or the lead said `end round`.
+        let commanded = playing && self.round_done()?;
+        if over || commanded || (self.each_action() && !free && playing && !self.waited) {
             self.end_turn()?;
             if let Some(ending) = self.go_to.take() {
                 return self.enter(&ending, BTreeMap::new());
@@ -2026,8 +2111,20 @@ impl Run {
         // voter with more to choose stays.
         let voting = Self::consensus_of(link).is_some();
         let chosen_all = !voting || self.cast_vote(link);
-        // The act being done: what `answer ben` answers with.
+        // The act being done: what `answer ben` answers with. In an
+        // encounter, it is a command given, and its cooldown starts.
         self.acting = f(link, "act").as_str().map(str::to_string);
+        if self.encounter.is_some() {
+            let doer = f(link, "order").as_str().unwrap_or(&pov).to_string();
+            if let Some(act) = self.acting.clone() {
+                self.used_act(&doer, &act);
+            }
+            if link.get("order").is_some() || self.acting.is_some() {
+                if let Some(e) = self.encounter.as_mut() {
+                    e.commanded.insert(doer);
+                }
+            }
+        }
         if !voting {
             let effects = f(link, "effects").as_arr().unwrap_or(&[]).to_vec();
             self.with_link(link, |run| {
@@ -2037,7 +2134,7 @@ impl Run {
                 Ok(())
             })?;
         }
-        self.pov = pov;
+        self.pov = self.leading.take().unwrap_or(pov);
         let target = if chosen_all {
             f(link, "target").as_str().unwrap_or("here").to_string()
         } else {
@@ -3325,6 +3422,45 @@ impl Run {
                     self.knows.entry(who).or_default().insert(what);
                 }
             }
+            // `heal target 4`: hp back, up to what it was at the start.
+            "heal" => {
+                let by = match args.get(1) {
+                    Some(n) => self.eval(n)?.num().unwrap_or(1.0),
+                    None => 1.0,
+                };
+                for who in self.targets(&args[..args.len().min(1)], &pov)? {
+                    let key = format!("{who}.hp");
+                    let have = self.vals.get(&key).and_then(V::num).unwrap_or(0.0);
+                    let full = self.full.get(&key).copied().unwrap_or(have + by);
+                    self.vals.insert(key, V::Num((have + by).min(full)));
+                    self.vals.remove(&format!("{who}.dead"));
+                }
+            }
+            // `revive target`: up again from down, with half their hp.
+            "revive" => {
+                for who in self.targets(&args[..args.len().min(1)], &pov)? {
+                    let key = format!("{who}.hp");
+                    let full = self.full.get(&key).copied().unwrap_or(2.0);
+                    let have = self.vals.get(&key).and_then(V::num).unwrap_or(0.0);
+                    self.vals
+                        .insert(key, V::Num(have.max((full / 2.0).floor().max(1.0))));
+                    self.vals.remove(&format!("{who}.dead"));
+                }
+            }
+            // `lead ivo`: the lead passes to someone else; the pov changes,
+            // and stays changed once the Link's effects are done.
+            "lead" => {
+                let who = self.who(args.first().unwrap_or(&Value::Null))?;
+                if !self.story.povs.contains(&who) {
+                    return Err(format!("`lead {who}`: `{who}` is not one of the povs"));
+                }
+                if !self.at.contains_key(&who) {
+                    let here = self.here().to_string();
+                    self.at.insert(who.clone(), here);
+                }
+                self.pov = who.clone();
+                self.leading = Some(who);
+            }
             // `gain salt 2`: a resource. `gain stave 2`: that many of a
             // counted item. `gain tally`: an item.
             "gain" if matches!(self.story.kind(&word(0)), Some("resource" | "stat")) => {
@@ -3513,19 +3649,31 @@ impl Run {
             }
             // `wound target 1`: with `hp`, it costs that many; none left is
             // death.
-            "wound" if self.story.kind("hp") == Some("resource") => {
-                let by = match args.get(1) {
+            // `wound target 3 ~ type ion`: hp, less what its resistances
+            // take off. With `resource hp`, none left is death (Ex 2); an
+            // `hp` stat that runs out is down, until healed or revived.
+            "wound"
+                if self.story.kind("hp") == Some("resource")
+                    || self
+                        .targets(&args[..args.len().min(1)], &pov)?
+                        .iter()
+                        .any(|w| self.vals.contains_key(&format!("{w}.hp"))) =>
+            {
+                let base = match args.get(1) {
                     Some(n) => self.eval(n)?.num().unwrap_or(1.0),
                     None => 1.0,
                 };
+                let types = strs(f(e, "type"));
+                let deadly = self.story.kind("hp") == Some("resource");
                 for who in self.targets(&args[..args.len().min(1)], &pov)? {
                     self.vals.insert(format!("{who}.wounded"), V::Bool(true));
                     let key = format!("{who}.hp");
                     let Some(hp) = self.vals.get(&key).and_then(V::num) else {
                         continue;
                     };
+                    let by = self.harm(&who, base, &types)?;
                     self.vals.insert(key, V::Num((hp - by).max(0.0)));
-                    if hp - by <= 0.0 {
+                    if hp - by <= 0.0 && deadly {
                         let kill = Value::obj([
                             ("do", Value::str("kill")),
                             ("args", Value::Arr(vec![Value::str(&who)])),
@@ -3830,9 +3978,18 @@ impl Run {
                     p.len() == 2 && p[0].as_str() == Some("pov") && p[1].as_str() == Some("all")
                 });
                 if pov_all {
-                    Ok(self.story.povs.clone())
-                } else {
-                    Ok(vec![self.who(a)?])
+                    return Ok(self.story.povs.clone());
+                }
+                // A list worked out: `all(opponent, in: here)`.
+                match self.eval(a)? {
+                    V::List(items) => Ok(items
+                        .iter()
+                        .filter_map(|i| i.name().map(str::to_string))
+                        .collect()),
+                    V::Id(id) | V::Str(id) => Ok(vec![id]),
+                    // `one(character, where: not it.down)` when none is left.
+                    V::Null => Ok(Vec::new()),
+                    other => Err(format!("expected someone or something, found `{other}`")),
                 }
             }
         }
@@ -4062,6 +4219,16 @@ impl Run {
                 (V::List(list), V::Num(i)) => list.get(i as usize).cloned().unwrap_or(V::Null),
                 _ => V::Null,
             },
+            // `ivo.cooling(frostfall)`: the act is waiting out its cooldown.
+            "cooling" => {
+                let who = self.who(&items[0])?;
+                let act = items
+                    .get(1)
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                V::Bool(self.cooling(&who, &act))
+            }
             "knows" | "holds" => {
                 // `you.knows(telegram_text)`, or a name in scope:
                 // `you.knows(it)` among `count(fact, where: …)`.
@@ -4561,6 +4728,11 @@ impl Run {
             ),
             (_, "watched") => V::Bool(self.watched(&id)?),
             (_, "offstage") => V::Bool(self.offstage(&id)?),
+            // `orrel.pattern`: whichever of hers is in play now.
+            (_, "pattern") if story.kind(&id) == Some("npc") => match self.pattern_name(&id) {
+                Some(name) => V::Id(format!("{id}.{name}")),
+                None => V::Null,
+            },
             // `hask.rhyme`: the opponent's pattern; `hask.rhyme.next`;
             // `ben.objections.done`.
             (_, _) if self.is_pattern(m) && story.kind(&id).is_some() => V::Id(format!("{id}.{m}")),
@@ -4735,6 +4907,19 @@ impl Run {
             .filter(|(id, d)| {
                 let tagged = match tag {
                     "person" => matches!(d.kind.as_str(), "character" | "npc"),
+                    // The encounter's opponents still standing (`~ at
+                    // opponent here`).
+                    "opponent" => {
+                        self.encounter
+                            .as_ref()
+                            .is_some_and(|e| e.opponents.contains(*id))
+                            && !self.vals.get(&format!("{id}.dead")).is_some_and(V::truthy)
+                            && !self
+                                .vals
+                                .get(&format!("{id}.hp"))
+                                .and_then(V::num)
+                                .is_some_and(|hp| hp <= 0.0)
+                    }
                     "linker" => self.story.povs.contains(id) || self.at.contains_key(*id),
                     "living" => {
                         matches!(d.kind.as_str(), "character" | "npc")

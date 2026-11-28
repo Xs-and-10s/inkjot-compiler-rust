@@ -138,6 +138,8 @@ struct Checker {
     for_each_vars: Vec<String>,
     /// Every name a Link hands on (`~ with {topic: wren}`).
     link_params: HashSet<String>,
+    /// Every pattern's name, for `on pattern unbound begins`.
+    patterns: HashSet<String>,
     /// Knowledge bases declared `~ truth`: closed, so `not` may ask them.
     truths: HashSet<String>,
     /// Every `period`, once they are all read: `night`, `new_years_eve.nine`.
@@ -405,6 +407,11 @@ impl Checker {
             self.collect_scope(p, &stmts);
             for s in &stmts {
                 self.collect_entries(s);
+                if s.kw == "pattern" {
+                    let rest = s.clauses[0].text["pattern".len()..].trim();
+                    let name = rest.split(':').next().unwrap_or("").trim();
+                    self.patterns.insert(name.to_string());
+                }
             }
             for s in stmts {
                 let Some(kind) = DECLS.iter().copied().find(|k| *k == s.kw) else {
@@ -1407,6 +1414,10 @@ impl Checker {
                     let words: Vec<&str> = before_when(&c.text).split_whitespace().collect();
                     match words.as_slice() {
                         ["repeat"] | ["one", "per", "round"] | ["by", "weight"] | ["each", "once"] => {}
+                        ["while", ..] => {
+                            let e = c.text["while".len()..].trim();
+                            self.expr(e, c.line, c.col + 6);
+                        }
                         [threat, "first"] => self.need(threat, &["threat"], "threat", c.line, c.col),
                         [threat, "instead", "of", of] => {
                             self.need(threat, &["threat"], "threat", c.line, c.col);
@@ -1415,7 +1426,7 @@ impl Checker {
                         _ => self.err(
                             c.line,
                             c.col,
-                            "a pattern's clause is `repeat`, `one per round`, `by weight`, `each once`, `x first when …` or `x instead of y when …`",
+                            "a pattern's clause is `repeat`, `one per round`, `by weight`, `each once`, `while …`, `x first when …` or `x instead of y when …`",
                         ),
                     }
                 }
@@ -1753,8 +1764,20 @@ impl Checker {
         if event == "before" || event == "after" {
             event = words.next().unwrap_or("");
         }
-        // `on turn begins`, `on phase begins night`, `on hour ends eleven`.
+        // `on pattern unbound begins`: an opponent's phase.
         let rest_words: Vec<&str> = words.clone().collect();
+        if event == "pattern" {
+            match rest_words.as_slice() {
+                [name, "begins" | "ends"] => {
+                    if !self.patterns.contains(*name) {
+                        self.err(line, col, format!("`{name}` is not a pattern"));
+                    }
+                }
+                _ => self.err(line, col, "a phase is written `on pattern unbound begins`"),
+            }
+            return;
+        }
+        // `on turn begins`, `on phase begins night`, `on hour ends eleven`.
         if matches!(rest_words.first(), Some(&("begins" | "ends"))) && event != "turn"
             || (event == "turn" && rest_words.first() == Some(&"begins"))
         {
@@ -2004,9 +2027,12 @@ impl Checker {
             }
             // Counters: `prevent hask`, `block for roland`, `cover me`,
             // `absorb with lumen`; and `pin hask`, `skip hask this round`.
-            "prevent" | "cover" | "pin" | "skip" => {
-                self.who_arg(arg(1), line, col + cols(verb) + 1)
+            // `prevent all(opponent, in: here)`: a list, whole.
+            "prevent" | "cover" => {
+                let who = core[verb.len()..].trim();
+                self.who_arg(who, line, col + cols(verb) + 1)
             }
+            "pin" | "skip" => self.who_arg(arg(1), line, col + cols(verb) + 1),
             "block" => {
                 if arg(1) != "for" {
                     self.err(line, col, "`block` is written `block for who`");
@@ -2078,8 +2104,8 @@ impl Checker {
                     "`deal` is written `deal 1 from deck to each pile`",
                 ),
             },
-            "end" if arg(1) != "encounter" => {
-                self.err(line, col, "`end` is written `end encounter`");
+            "end" if arg(1) != "encounter" && arg(1) != "round" => {
+                self.err(line, col, "`end` is written `end encounter`, or `end round`");
             }
             // `gain salt 2`, `gain tally`, `give one(item, …) to gleaner`,
             // `give target to me`, `destroy all(item, …)`, `lose stave 2`.
@@ -2829,7 +2855,7 @@ impl Checker {
     fn is_kind_word(&self, word: &str) -> bool {
         is_ident(word)
             && (DECLS.contains(&word)
-                || ["person", "linker", "living"].contains(&word)
+                || ["person", "linker", "living", "opponent"].contains(&word)
                 || self.has(word, &["archetype"])
                 || self.tags.contains(word))
     }
