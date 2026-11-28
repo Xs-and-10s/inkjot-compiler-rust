@@ -60,6 +60,19 @@ use crate::json::Value;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Encounter {
     pub opponent: String,
+    /// Every opponent named, in order: `encounter orrel, sentry_a,
+    /// sentry_b`. One fights only while it stands here.
+    pub opponents: Vec<String>,
+    /// The threats of opponents after the first, fixed as the round began.
+    pub others: BTreeMap<String, Option<String>>,
+    /// The pattern each opponent was following, for `on pattern … begins`.
+    pub phase: BTreeMap<String, String>,
+    /// `~ one command each`: who has given theirs this round.
+    pub commanded: BTreeSet<String>,
+    /// `end round`: the round goes on, whoever is still to command.
+    pub round_ended: bool,
+    /// `~ cooldown 3 rounds`: `(who, act or threat)` → the last round it waits.
+    pub cooling: BTreeMap<(String, String), u32>,
     /// The `[encounter]` passage. Its family is the encounter's: its
     /// sub-Nibs (`sanctum:round`), or its siblings (`warden:round` beside
     /// `warden:fight`).
@@ -117,20 +130,32 @@ impl Run {
             let opponent = f(&s, "encounter").as_str().unwrap_or("").to_string();
             // Where the pov stands; or, when they stand nowhere yet (a test
             // that starts in the fight), where the opponent is.
+            // An encounter passage that is a place is where it happens (Ex
+            // 2's sanctum, Ex 11's lift).
+            let own = super::place_of(passage).to_string();
             let mine = super::place_of(&self.location(&self.pov.clone())).to_string();
-            let from = if self.story.kind(&mine) == Some("place") {
+            let from = if self.story.kind(&own) == Some("place") {
+                own
+            } else if self.story.kind(&mine) == Some("place") {
                 mine
             } else {
                 self.location(&opponent)
             };
+            let mut opponents = strs(f(&s, "opponents"));
+            if opponents.is_empty() {
+                opponents.push(opponent.clone());
+            }
             self.encounter = Some(Encounter {
                 opponent: opponent.clone(),
+                opponents: opponents.clone(),
                 passage: passage.to_string(),
                 from,
                 kind: strs(f(&s, "as")),
                 ..Encounter::default()
             });
-            self.opponent_stats(&opponent);
+            for opp in &opponents {
+                self.opponent_stats(opp);
+            }
             // The first round's threat is fixed when it is first asked for,
             // so whatever sets the scene (a test's `given:`) comes first.
             self.begin_round_with(false)?;
@@ -153,11 +178,48 @@ impl Run {
         } else {
             None
         };
+        let rest: Vec<String> = self
+            .encounter
+            .as_ref()
+            .map(|e| e.opponents.iter().filter(|o| **o != opp).cloned().collect())
+            .unwrap_or_default();
+        let mut others = BTreeMap::new();
+        for o in &rest {
+            others.insert(o.clone(), self.pattern_choose(o, false)?);
+        }
         if let Some(e) = self.encounter.as_mut() {
             e.round += 1;
             e.next = next;
             e.fixed = fix;
             e.next_by = None;
+            e.others = others;
+            e.commanded.clear();
+            e.round_ended = false;
+        }
+        // `on pattern unbound begins`: an opponent has changed phase.
+        let all: Vec<String> = self
+            .encounter
+            .as_ref()
+            .map(|e| e.opponents.clone())
+            .unwrap_or_default();
+        for o in all {
+            let now = self
+                .pattern_of(&o)
+                .and_then(|p| f(&p, "pattern").as_str().map(str::to_string))
+                .unwrap_or_default();
+            let before = self
+                .encounter
+                .as_mut()
+                .and_then(|e| e.phase.insert(o.clone(), now.clone()));
+            if before.is_some_and(|b| b != now) && !now.is_empty() {
+                let what = format!("pattern.{now}");
+                self.fire(Event {
+                    on: "begins",
+                    what: &what,
+                    actor: &o,
+                    before: false,
+                })?;
+            }
         }
         let pov = self.pov.clone();
         self.fire(Event {
@@ -261,6 +323,9 @@ impl Run {
                     v => v,
                 };
                 let id = f(s, "id").as_str().unwrap_or("");
+                if let Some(n) = v.num() {
+                    self.full.insert(format!("{opp}.{id}"), n);
+                }
                 self.vals.insert(format!("{opp}.{id}"), v);
             }
         }
@@ -353,14 +418,25 @@ impl Run {
         };
         let opp = e.opponent.clone();
         let said = self.output.len();
-        // Threats let loose beside the opponent's come first.
+        // Threats let loose beside the opponent's come first; then the
+        // other opponents, in the order named, each while it stands here.
         for (name, by) in &e.unleashed {
             self.threaten(by.as_deref().unwrap_or(""), name, &e)?;
         }
+        let mut last = None;
+        for (o, next) in e.others.clone() {
+            if !self.fighting(&o) || e.skipped.contains(&o) {
+                continue;
+            }
+            if let Some(name) = next {
+                self.pattern_used(&o, &name)?;
+                last = Some(self.threaten(&o, &name, &e)?);
+            }
+        }
         // The threat in the opponent's slot: its own, fixed as the round
         // began, or one let loose `instead of` it.
-        let result = if e.skipped.contains(&opp) {
-            (String::new(), String::new(), "skip".to_string())
+        let result = if e.skipped.contains(&opp) || (!self.fighting(&opp) && e.next_by.is_none()) {
+            last.unwrap_or((String::new(), String::new(), "skip".to_string()))
         } else {
             let next = self.round_threat()?;
             let e = self.encounter.clone().unwrap_or_default();
@@ -421,6 +497,90 @@ impl Run {
         Ok(())
     }
 
+    /// Under `~ one command each`, has every able member of the party (the
+    /// povs not down) given a command this round, or did the lead `end
+    /// round`?
+    pub(super) fn round_done(&mut self) -> R<bool> {
+        let Some(e) = self.encounter.clone().filter(|e| !e.over) else {
+            return Ok(false);
+        };
+        let commands = self
+            .story
+            .passages
+            .get(&e.passage)
+            .and_then(|p| p.header.iter().find(|s| s.get("encounter").is_some()))
+            .is_some_and(|s| f(s, "one_command_each") == &Value::Bool(true));
+        if !commands {
+            return Ok(false);
+        }
+        if e.round_ended {
+            return Ok(true);
+        }
+        for who in self.story.povs.clone() {
+            if !e.commanded.contains(&who) && !self.member(&V::Id(who.clone()), "down")?.truthy() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// `wound orrel 4 ~ type kinetic`: how much lands, by her resistances
+    /// (half, rounded down), weaknesses (double) and immunities (none),
+    /// each `when` asked with `self` as her. Her archetype's count too.
+    pub(super) fn harm(&mut self, who: &str, base: f64, types: &[String]) -> R<f64> {
+        if types.is_empty() {
+            return Ok(base);
+        }
+        let story = std::sync::Arc::clone(&self.story);
+        let like = story.field(who, "like").as_str().unwrap_or("").to_string();
+        let mut factor = 1.0;
+        for (key, by) in [("immunity", 0.0), ("resistance", 0.5), ("weakness", 2.0)] {
+            let entries: Vec<Value> = [who, like.as_str()]
+                .iter()
+                .flat_map(|id| story.field(id, key).as_arr().unwrap_or(&[]).to_vec())
+                .collect();
+            for entry in entries {
+                if !strs(f(&entry, "types")).iter().any(|t| types.contains(t)) {
+                    continue;
+                }
+                let when = f(&entry, "when").clone();
+                let holds = if when == Value::Null {
+                    true
+                } else {
+                    let saved = self
+                        .locals
+                        .insert("self".into(), Local::Value(V::Id(who.to_string())));
+                    let v = self.eval(&when);
+                    match saved {
+                        Some(old) => self.locals.insert("self".into(), old),
+                        None => self.locals.remove("self"),
+                    };
+                    v?.truthy()
+                };
+                if holds {
+                    factor *= by;
+                    break;
+                }
+            }
+        }
+        Ok((base * factor).floor())
+    }
+
+    /// Does this opponent fight this round: here, and not down?
+    pub(super) fn fighting(&mut self, o: &str) -> bool {
+        let Some(place) = self.encounter.as_ref().map(|e| e.from.clone()) else {
+            return false;
+        };
+        // One with no place of its own (Ex 2's Host) is where the
+        // encounter is.
+        let at = self.location(o);
+        let here = place.is_empty() || at.is_empty() || at == place;
+        let down = self
+            .member(&V::Id(o.to_string()), "down")
+            .is_ok_and(|v| v.truthy());
+        here && !down
+    }
+
     /// The tag that answered a threat: the first of the answer's tags among
     /// the threat's `answered by`.
     fn answered_with(&self, threat: &str, e: &Encounter) -> Option<String> {
@@ -443,7 +603,7 @@ impl Run {
         let targets = if at == Value::Null {
             Vec::new()
         } else {
-            self.targets(&[at], &self.pov.clone())?
+            self.targets(std::slice::from_ref(&at), &self.pov.clone())?
                 .into_iter()
                 .filter(|t| !t.is_empty())
                 .collect()
@@ -453,7 +613,7 @@ impl Run {
 
         // Effects run with `actor` the opponent and `target` whom it reached.
         let run_effects = |run: &mut Run, effects: &[Value], target: &str| -> R<()> {
-            let saved: Vec<(&str, Option<Local>)> = ["actor", "target"]
+            let saved: Vec<(&str, Option<Local>)> = ["actor", "target", "self"]
                 .iter()
                 .map(|k| (*k, run.locals.get(*k).cloned()))
                 .collect();
@@ -462,13 +622,18 @@ impl Run {
             } else {
                 V::Id(opp.to_string())
             };
-            run.locals.insert("actor".into(), Local::Value(actor));
+            run.locals
+                .insert("actor".into(), Local::Value(actor.clone()));
             let t = if target.is_empty() {
                 V::Null
             } else {
                 V::Id(target.to_string())
             };
             run.locals.insert("target".into(), Local::Value(t));
+            // Inside its own threat, `self` is whoever does it: `heal self 3`.
+            if actor != V::Null {
+                run.locals.insert("self".into(), Local::Value(actor));
+            }
             let result = effects.iter().try_for_each(|eff| run.apply(eff, &[]));
             for (k, v) in saved {
                 run.restore_local(k, v);
@@ -501,6 +666,10 @@ impl Run {
         if let Some(item) = e.absorbing.clone().filter(|_| answers("absorb")) {
             self.absorbed(&item)?;
             return Ok(done("absorb"));
+        }
+        // Aimed at someone, and there is no one: it comes to nothing.
+        if targets.is_empty() && at != Value::Null {
+            return Ok(done("fail"));
         }
         if targets.is_empty() {
             run_effects(self, &then, "")?;
@@ -575,7 +744,7 @@ impl Run {
 
     /// The pattern an opponent follows: declared in its passage, or a
     /// passage named for it, or the story's only one.
-    fn pattern_of(&self, opp: &str) -> Option<Value> {
+    fn pattern_of(&mut self, opp: &str) -> Option<Value> {
         let mut all = Vec::new();
         for name in &self.story.order {
             let p = &self.story.passages[name];
@@ -583,14 +752,45 @@ impl Run {
                 all.push((name.clone(), s.clone()));
             }
         }
-        let own = all
+        // Its own passage's, or a passage named for it, or its archetype's;
+        // of several, the first whose `~ while` holds (pattern phases).
+        let like = self
+            .story
+            .field(opp, "like")
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let mine = |n: &String| {
+            n == opp
+                || n.strip_prefix(opp).is_some_and(|r| r.starts_with('_'))
+                || (!like.is_empty() && *n == like)
+        };
+        let own: Vec<&Value> = all
             .iter()
-            .find(|(n, _)| n == opp || n.strip_prefix(opp).is_some_and(|r| r.starts_with('_')));
-        match own {
-            Some((_, s)) => Some(s.clone()),
-            None if all.len() == 1 => Some(all[0].1.clone()),
-            None => None,
+            .filter(|(n, _)| mine(n))
+            .map(|(_, s)| s)
+            .collect();
+        if own.is_empty() {
+            return (all.len() == 1).then(|| all[0].1.clone());
         }
+        for p in &own {
+            let phase = f(p, "while");
+            if *phase == Value::Null {
+                return Some((*p).clone());
+            }
+            let holds = self.eval(&phase.clone()).is_ok_and(|v| v.truthy());
+            if holds {
+                return Some((*p).clone());
+            }
+        }
+        own.last().map(|p| (*p).clone())
+    }
+
+    /// The name of the pattern an opponent follows now: `drill`, then
+    /// `unbound`.
+    pub(super) fn pattern_name(&mut self, opp: &str) -> Option<String> {
+        self.pattern_of(opp)
+            .and_then(|p| f(&p, "pattern").as_str().map(str::to_string))
     }
 
     /// Is `name` the name of a pattern? `hask.rhyme`.
@@ -650,7 +850,7 @@ impl Run {
             let used = self.pattern_spent(opp, &name);
             let mut best: Option<(u64, String)> = None;
             for step in &steps {
-                if used.contains(step) {
+                if used.contains(step) || self.cooling(opp, step) {
                     continue;
                 }
                 let when = self.story.field(step, "when").clone();
@@ -688,6 +888,26 @@ impl Run {
         Ok(Some(next))
     }
 
+    /// `ivo.cooling(frostfall)`: used within its cooldown, this encounter.
+    pub(super) fn cooling(&self, who: &str, what: &str) -> bool {
+        self.encounter.as_ref().is_some_and(|e| {
+            e.cooling
+                .get(&(who.to_string(), what.to_string()))
+                .is_some_and(|until| e.round <= *until)
+        })
+    }
+
+    /// An act used, in an encounter: if it has a cooldown, it waits.
+    pub(super) fn used_act(&mut self, who: &str, act: &str) {
+        let Some(n) = self.story.field(act, "cooldown").as_u64() else {
+            return;
+        };
+        if let Some(e) = self.encounter.as_mut() {
+            e.cooling
+                .insert((who.to_string(), act.to_string()), e.round + n as u32);
+        }
+    }
+
     /// The steps of a pattern `~ each once` already used: `ben.objections.used`.
     fn pattern_spent(&self, opp: &str, pattern: &str) -> Vec<String> {
         match self.vals.get(&format!("{opp}.{pattern}.used")) {
@@ -713,8 +933,20 @@ impl Run {
             .iter()
             .filter_map(|r| f(r, "threat").as_str().map(str::to_string))
             .collect();
+        // `~ cooldown 3 rounds` on a threat: it waits.
+        if let Some(n) = self.story.field(threat, "cooldown").as_u64() {
+            if let Some(e) = self.encounter.as_mut() {
+                e.cooling
+                    .insert((opp.to_string(), threat.to_string()), e.round + n as u32);
+            }
+        }
+        let once = strs(self.story.field(threat, "tags"))
+            .iter()
+            .any(|t| t == "once");
         if f(&p, "by_weight") == &Value::Bool(true) {
-            if f(&p, "each_once") == &Value::Bool(true) && !firsts.iter().any(|t| t == threat) {
+            if (once || f(&p, "each_once") == &Value::Bool(true))
+                && !firsts.iter().any(|t| t == threat)
+            {
                 let mut used = self.pattern_spent(opp, &name);
                 used.push(threat.to_string());
                 let list = used.into_iter().map(V::Id).collect();
@@ -788,24 +1020,33 @@ impl Run {
     pub(super) fn counter(&mut self, verb: &str, args: &[Value]) -> R<()> {
         let word = |i: usize| args.get(i).cloned().unwrap_or(Value::Null);
         match verb {
+            // `prevent orrel`, or a list: `prevent all(opponent, in: here)`.
             "prevent" | "skip" => {
-                let who = self.who(&word(0))?;
-                if let Some(e) = self.encounter.as_mut() {
-                    if verb == "prevent" {
-                        e.prevented.insert(who);
-                    } else {
-                        e.skipped.insert(who);
+                let pov = self.pov.clone();
+                for who in self.targets(&args[..args.len().min(1)], &pov)? {
+                    if let Some(e) = self.encounter.as_mut() {
+                        if verb == "prevent" {
+                            e.prevented.insert(who);
+                        } else {
+                            e.skipped.insert(who);
+                        }
                     }
                 }
             }
+            // `block for eldric`, or for everyone: `block for pov.all`.
             "block" => {
-                let who = self.who(&word(1))?;
                 let blocker = match self.locals.get("actor") {
                     Some(Local::Value(V::Id(a))) => a.clone(),
                     _ => self.pov.clone(),
                 };
-                if let Some(e) = self.encounter.as_mut() {
-                    e.blocks.insert(who, blocker);
+                let pov = self.pov.clone();
+                for who in self.targets(&args[1..args.len().min(2)], &pov)? {
+                    if who == blocker {
+                        continue;
+                    }
+                    if let Some(e) = self.encounter.as_mut() {
+                        e.blocks.insert(who, blocker.clone());
+                    }
                 }
             }
             "absorb" => {
@@ -822,6 +1063,12 @@ impl Run {
             "pin" => {
                 let who = self.who(&word(0))?;
                 self.vals.insert(format!("{who}.pinned"), V::Bool(true));
+            }
+            // `end encounter`, or `end round`: the round goes on now.
+            "end" if word(0).as_str() == Some("round") => {
+                if let Some(e) = self.encounter.as_mut() {
+                    e.round_ended = true;
+                }
             }
             "end" => {
                 if let Some(e) = self.encounter.as_mut() {

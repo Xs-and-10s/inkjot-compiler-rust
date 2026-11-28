@@ -280,6 +280,15 @@ What it asks of milestone 23:
 | The lead | `lead ivo` |
 | The encounter's state | `encounter.over`, `orrel.pattern.next` |
 
+**Running since 23c.** `tests/ex11_play.rs` checks it clean, runs its own
+`[test]` passages (ion through a drone, bullets off the frame, one command
+each, a cooldown, the frame breaking at half, the lead changing hands, the
+alarm out of turn, a fallen party, a revive), and plays 32 random raids,
+every one of which ends. To run it, the four are the povs (each `~ follows
+me`), commands return to the `[round]` passage, Orrel's state and
+resistances are on her declaration, and the lift names all three
+opponents.
+
 ## Ex 13: Once Saved (`ex13-once-saved.twee`)
 
 A debate `game`, solo, and an acceptance test for encounters that are not

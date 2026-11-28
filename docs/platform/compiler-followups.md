@@ -252,3 +252,14 @@ The compiler's side is in the draft (milestone 21a). The platform's:
 - Ex 13 is a solo debate with no Inquests and no rewinds: it needs nothing
   new from the platform beyond showing its stats (`footing`, and Ben's
   `conviction` and `understanding`) if the Inker wants them shown.
+
+## 18. A party (milestone 23c, 28 Nov)
+
+- Ex 11's lead can change hands (`lead ivo`): the view's pov changes with
+  it. Show whose eyes the Linker is looking through, and that the others
+  follow.
+- Under `~ one command each`, a round is several actions (one per party
+  member) before the opponents move; a member's commands drop out of the
+  offered Links once given. A "Hold" Link ends the round early.
+- Opponents now each have `hp` the view can show (`orrel.hp`,
+  `sentry_a.hp`), and characters too (`ress.hp`); `x.down` when it runs out.
