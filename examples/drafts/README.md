@@ -365,7 +365,7 @@ kind of slip anywhere in the file.
 Since milestone 22b it also runs: `tests/ex6_play.rs` checks it clean,
 runs its own `[test]` passages, and plays random evenings (32 of them,
 notes and all), every one of which ends: at midnight, or in Keller's
-notes. `retell` is still the stretch it was.
+notes. Its `retell:` line is kept since 24a.
 
 ## Ex 2's duel, four ways (`ex2-duel-*.twee`)
 

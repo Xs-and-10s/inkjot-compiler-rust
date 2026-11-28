@@ -108,6 +108,8 @@ pub(crate) const SETTINGS: &[&str] = &[
     "measure",
     // `finale when: …`, in a `[finale]` passage.
     "finale",
+    // `retell: "…"`, a line of the retelling; or how a `[retell]` passage tells it.
+    "retell",
     // Inklog: `rule wears: … => {{ … }} ~ known`, `never … ~ in notebook`.
     "rule",
     "never",
@@ -201,8 +203,25 @@ pub(crate) fn is_effect(kw: &str, rest: &str) -> bool {
 }
 
 /// Deferred to v0.6: parsed far enough to skip, then reported in one notice.
-pub(crate) const STRETCH: &[&str] = &["retell"];
-pub(crate) const STRETCH_TAGS: &[&str] = &["retell"];
+pub(crate) const STRETCH: &[&str] = &[];
+pub(crate) const STRETCH_TAGS: &[&str] = &[];
+
+/// What a `[retell]` passage may ask of the retelling (milestone 24a).
+/// `by turn`, chapters and folded deaths the interpreter does; the rest
+/// describe lines the platform writes for acts with no `retell:` of their
+/// own, and are kept for it.
+pub(crate) const RETELLING: &[&str] = &[
+    "past tense",
+    "present tense",
+    "first person",
+    "second person",
+    "third person",
+    "by turn",
+    "one chapter per room, on first visit",
+    "merge",
+    "skip",
+    "fold deaths into",
+];
 
 /// What a threat may be `answered by`.
 pub(crate) const COUNTERS: &[&str] = &["prevent", "block", "cover", "absorb"];

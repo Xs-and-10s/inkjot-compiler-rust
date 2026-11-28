@@ -20,6 +20,7 @@ mod making;
 mod map;
 mod prose;
 mod reach;
+mod retell;
 mod senses;
 pub mod test;
 mod time;
@@ -803,6 +804,8 @@ pub struct Run {
     pub(super) full: BTreeMap<String, f64>,
     /// `lead ivo` during a Link's effects: the pov once they are done.
     leading: Option<String>,
+    /// The retelling's lines, the Linker's (`retell.rs`).
+    retold: Vec<retell::Retold>,
     /// A Link `~ for cohort` brings the table to a passage whose header has
     /// run once, for the one who took it: the others arrive with its `let`s
     /// as they were, and its effects are not done again.
@@ -915,6 +918,7 @@ impl Run {
             acting: None,
             full: BTreeMap::new(),
             leading: None,
+            retold: Vec::new(),
             table_arrival: None,
             votes: BTreeMap::new(),
             chose: BTreeSet::new(),
@@ -2708,6 +2712,10 @@ impl Run {
                 };
                 self.locals.insert(name.to_string(), local);
             }
+        } else if let Some(text) = s.get("retell") {
+            self.retell_line(&text.clone())?;
+        } else if s.get("retelling").is_some() {
+            // How a `[retell]` passage tells it: read by `{retold}`.
         } else if let Some(effect) = s.get("effect") {
             let clauses = f(s, "clauses").as_arr().unwrap_or(&[]).to_vec();
             self.apply(effect, &clauses)?;
@@ -3171,6 +3179,14 @@ impl Run {
                     let prompt = self.meet_input(part)?;
                     if !quiet {
                         text.push(&prompt, style);
+                    }
+                }
+                // `{retold}`: the retelling, a paragraph each.
+                "retold" => {
+                    if !quiet {
+                        let lines = self.retelling();
+                        self.output
+                            .extend(lines.iter().map(String::as_str).map(Para::plain_text));
                     }
                 }
                 "claimants" => {

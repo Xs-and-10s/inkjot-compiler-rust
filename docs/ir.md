@@ -383,6 +383,11 @@ Milestone 19, the page. Only fields were added, so version 3 stands:
   unary `{"top": expr}` (`top of x`); `my x` lowered as `me.x`; a `list`
   insert's `of_each` (`{list hand of each guest}`); the insert `present
   linker`; the functions `max` and `min`.
+- Milestone 24a: the statement `{"retell": text}`, a line of the
+  retelling, and `{"retelling": {"options": [...], "by_turn": bool,
+  "chapters": bool, "fold": text | null}}` in a `[retell]` passage; the
+  insert `{"insert": "retold"}`. No statement or tag is a stretch any
+  more: `{"stretch": …}` no longer appears.
 - Milestone 23c: an encounter setting's `opponents` (a list) beside
   `encounter`, and `one_command_each`; a pattern's `while`; `cooldown` (a
   number of rounds) on an act or threat; `resistance`, `weakness`,

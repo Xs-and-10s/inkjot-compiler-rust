@@ -53,6 +53,7 @@ assert_eq!(again.view(), state.view());
 | `inklink.replay_all(seed, &start, &actions)` | `Vec<State>` | Every state on the way: the start, then one per action. For going back, and for checking a log's engine events. |
 | `state.events()` | `&[Event]` | What the action that made this state caused (below). |
 | `state.ending()` | `Option<&str>` | The last finale this reading reached. |
+| `state.retelling()` | `Vec<String>` | The reading told back, a paragraph each, as the story's `[retell]` passage says (`run.md`, The retelling). |
 | `state.actions()`, `state.seed()`, `state.started()` | the log | What to persist. |
 | `state.forks(link, from)` | `Vec<Link>` | The forks behind one offered Link, in the order written. `from`: the passage asked from, when it is a later one (pass the earlier visit's state). Never part of the view |
 | `state.any_forks(from)` | `bool` | Whether any fork may be taken here: flow D's "Noted" or Inquest mode |

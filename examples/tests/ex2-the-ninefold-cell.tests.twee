@@ -387,3 +387,28 @@ expect: hask.wards == 0
 do: "Let him cast"
 expect link: "He falls"
 expect no link: "Next round"
+
+:: the_retelling_tells_the_first_escape [test]
+(((
+`retell:` lines are kept as they happen; the retelling tells them by turn,
+in a chapter for each room on its first visit.
+)))
+start: prologue
+do: "Wake as Roland, in the pit"
+do: "Look up through the grate"
+do: "Tug the bolt across the room"
+do: "Switch to Eldric"
+do: "Tear the ring out of the pillar"
+do: "End the turn"
+do: "Switch to Roland"
+do: "End the turn"
+do: "Switch to Eldric"
+do: "Go to the Ossuary"
+do: "Lift the grate"
+do: "Let your chain down into the pit"
+do: "Switch to Roland"
+do: "Climb the chain"
+given: play retelling
+expect text: "From the bottom of the pit, Roland drew a bolt across the room with a crook of two fingers."
+expect text: "Eldric pulled the iron ring out of the pillar, stone and all."
+expect text: "Roland climbed the knight’s chain out of the pit, and for once said nothing clever."
