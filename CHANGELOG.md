@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Milestone 24a: the retelling
+
+- `retell: "…"` lines are kept as their passages happen, rendered then,
+  with the turn and room; rewinds and deaths mark them undone rather than
+  erase them.
+- `{retold}` tells them as the `[retell]` passage says: `by turn`, `one
+  chapter per room, on first visit`, `fold deaths into "…"`; the
+  platform's options (`past tense`, `merge walk`, …) are kept and checked.
+- `State::retelling()` in the engine. `retell` is no longer a stretch
+  feature: Ex 2, Ex 6 and Ex 8 check with no notice.
+
 ### Milestone 23c: a party, several opponents; Ex 11 runs
 
 - `encounter orrel, sentry_a, sentry_b`, each fighting while it stands

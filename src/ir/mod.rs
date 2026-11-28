@@ -268,6 +268,40 @@ fn pattern(s: &Stmt, rest: &str) -> Value {
     ])
 }
 
+/// `retell: "…"` is a line, kept when its passage happens. `retell: past
+/// tense ~ third person ~ by turn ~ one chapter per room, on first visit ~
+/// fold deaths into "Again, and again."` is how a `[retell]` passage tells
+/// them: `by_turn`, `chapters`, `fold` for the interpreter, and every
+/// option, as written, in `options` for the platform.
+fn retell(rest: &str, clauses: &[Clause]) -> Value {
+    let value = rest.trim_start_matches(':').trim();
+    if value.starts_with('"') {
+        return Value::obj([("retell", quoted_styled(value).unwrap_or(Value::str(value)))]);
+    }
+    let options: Vec<&str> = std::iter::once(value)
+        .chain(clauses.iter().map(|c| c.text.as_str()))
+        .map(str::trim)
+        .filter(|o| !o.is_empty())
+        .collect();
+    let fold = options
+        .iter()
+        .find_map(|o| o.strip_prefix("fold deaths into "))
+        .map(|t| quoted_text(t.trim()).unwrap_or(Value::str(t.trim())))
+        .unwrap_or(Value::Null);
+    Value::obj([(
+        "retelling",
+        Value::obj([
+            ("options", strings(options.iter().copied())),
+            ("by_turn", Value::Bool(options.contains(&"by turn"))),
+            (
+                "chapters",
+                Value::Bool(options.contains(&"one chapter per room, on first visit")),
+            ),
+            ("fold", fold),
+        ]),
+    )])
+}
+
 /// `spreads 1 from ablaze to nearest(place, where: …) ~ along way ~ within 1
 /// ~ then set it.heat: 1`.
 fn spreads(s: &Stmt, rest: &str) -> Value {
@@ -764,6 +798,9 @@ impl Builder {
                 ("source", Value::str(source())),
             ]),
             "on" | "upon" => handler(rest, &s.clauses[1..]),
+            // `retell: "Eldric pulled the ring out of the pillar."`: a line of
+            // the retelling; `retell: past tense ~ by turn …`, how it is told.
+            "retell" => retell(rest, &s.clauses[1..]),
             // `let` is worked out on arrival; `get` each time it is read.
             "let" | "get" => {
                 let (name, value) = rest.split_once(':').unwrap_or((rest, ""));

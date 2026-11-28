@@ -1,0 +1,168 @@
+//! Milestone 24a, the retelling: `retell:` lines kept as they happen, and
+//! `{retold}` telling them by turn, in chapters, with deaths folded.
+
+use inkjot::run::test::run_all;
+
+const CELLAR: &str = r#":: StoryTitle
+Cellar
+
+:: StoryData
+{"ifid": "x", "format": "Inkjot", "format-version": "0.6.0", "start": "hall"}
+
+:: Inklink [config]
+kind: story
+mode: solo
+pov: ann
+character ann: "Ann" ~ selectable ~ pronouns she
+place hall: "the hall"
+place cellar: "the cellar"
+way stair: hall - cellar
+checkpoint below ~ on death
+
+:: hall
+The hall.
+> [[Light a candle->hall:candle]]
+> [[Sing->hall:sing]]
+> [[Go down->cellar]]
+
+:: hall:candle [act]
+retell: "{me} lit a candle in the hall."
+--
+You light it.
+
+:: hall:sing [act]
+retell: "She sang, to keep her nerve."
+--
+You sing.
+
+:: cellar
+checkpoint below
+--
+The cellar.
+> [[Touch the wire->cellar:wire]]
+> [[Cut the wire->cellar:cut]]
+> [[Remember->retelling]]
+
+:: cellar:wire [act]
+retell: "In the cellar she touched the wire."
+kill me
+--
+It is live.
+
+:: cellar:cut [act]
+retell: "She cut the wire instead."
+--
+Snip.
+
+:: retelling [retell]
+retell: past tense ~ third person ~ by turn
+~ one chapter per room, on first visit
+~ fold deaths into "Again, and again."
+--
+{retold}
+
+:: a_retelling_in_chapters [test]
+start: hall
+do: "Light a candle"
+do: "Sing"
+do: "Go down"
+do: "Touch the wire"
+do: "Cut the wire"
+do: "Remember"
+expect text: "The hall"
+expect text: "Ann lit a candle in the hall. She sang, to keep her nerve."
+expect text: "The cellar"
+expect text: "Again, and again."
+expect text: "She cut the wire instead."
+expect no text: "touched the wire"
+"#;
+
+fn errors(src: &str) -> Vec<String> {
+    inkjot::check(src)
+        .diags
+        .into_iter()
+        .filter(|d| d.severity == inkjot::Severity::Error)
+        .map(|d| d.msg)
+        .collect()
+}
+
+fn passes(src: &str) {
+    let ir = inkjot::build(src).unwrap_or_else(|r| panic!("{:#?}", r.diags));
+    for o in run_all(src, &ir).unwrap() {
+        assert!(
+            o.passed(),
+            "`{}`: {:#?}\n{}",
+            o.name,
+            o.failures,
+            o.transcript.join("\n")
+        );
+    }
+}
+
+#[test]
+fn it_checks_clean() {
+    assert_eq!(errors(CELLAR), Vec::<String>::new());
+}
+
+#[test]
+fn its_tests_pass() {
+    passes(CELLAR);
+}
+
+/// In order, paragraph by paragraph: a heading for each room on its first
+/// line, one turn's lines together, and the attempt a death undid folded.
+#[test]
+fn the_paragraphs_in_order() {
+    use inkjot::run::{Run, Story};
+    let ir = inkjot::build(CELLAR).unwrap();
+    let mut run = Run::new(std::sync::Arc::new(Story::new(&ir).unwrap()), 1);
+    run.start(None, None).unwrap();
+    for label in [
+        "Light a candle",
+        "Sing",
+        "Go down",
+        "Touch the wire",
+        "Cut the wire",
+    ] {
+        let id = run
+            .choices()
+            .unwrap()
+            .into_iter()
+            .find(|(_, l)| l == label)
+            .unwrap_or_else(|| panic!("no `{label}`"))
+            .0;
+        run.choose(&id).unwrap();
+    }
+    assert_eq!(
+        run.retelling(),
+        [
+            "The hall",
+            "Ann lit a candle in the hall. She sang, to keep her nerve.",
+            "The cellar",
+            "Again, and again.",
+            "She cut the wire instead.",
+        ]
+    );
+}
+
+/// Without `fold deaths into`, what a death undid is left out, and without
+/// `by turn` each line is its own paragraph.
+#[test]
+fn undone_lines_are_left_out_unless_folded() {
+    let plain = CELLAR
+        .replace("retell: past tense ~ third person ~ by turn\n~ one chapter per room, on first visit\n~ fold deaths into \"Again, and again.\"", "retell: past tense")
+        .replace("expect text: \"The hall\"\n", "")
+        .replace("expect text: \"Ann lit a candle in the hall. She sang, to keep her nerve.\"", "expect text: \"Ann lit a candle in the hall.\"")
+        .replace("expect text: \"The cellar\"\n", "")
+        .replace("expect text: \"Again, and again.\"", "expect no text: \"Again, and again.\"");
+    assert_eq!(errors(&plain), Vec::<String>::new());
+    passes(&plain);
+}
+
+#[test]
+fn a_way_to_retell_is_checked() {
+    let bad = CELLAR.replace("~ by turn", "~ by chapter");
+    assert!(errors(&bad)
+        .iter()
+        .any(|e| e.contains("`by chapter` is not a way to retell")));
+}

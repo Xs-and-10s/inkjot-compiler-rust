@@ -563,6 +563,13 @@ impl State {
         self.ending.as_deref()
     }
 
+    /// The retelling so far, a paragraph each, as the story's `[retell]`
+    /// passage tells it (`docs/run.md`, The retelling). For a page after the
+    /// ending, or to share.
+    pub fn retelling(&self) -> Vec<String> {
+        self.run.retelling()
+    }
+
     /// The log: every action taken since the start, in order.
     pub fn actions(&self) -> &[Action] {
         &self.actions
