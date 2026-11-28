@@ -227,6 +227,7 @@ fn pattern(s: &Stmt, rest: &str) -> Value {
     let mut repeat = false;
     let mut by_weight = false;
     let mut each_once = false;
+    let mut phase = Value::Null;
     let mut first = Vec::new();
     let mut instead = Vec::new();
     for c in &s.clauses[1..] {
@@ -236,6 +237,9 @@ fn pattern(s: &Stmt, rest: &str) -> Value {
         match words.as_slice() {
             ["repeat"] => repeat = true,
             ["by", "weight"] => by_weight = true,
+            // `~ while orrel.hp > 15`: a phase; the opponent follows the
+            // first of its patterns whose `while` holds.
+            ["while", ..] => phase = expression(c.text.trim()["while".len()..].trim()),
             ["each", "once"] => each_once = true,
             [threat, "first"] => first.push(Value::obj([
                 ("threat", Value::str(*threat)),
@@ -258,6 +262,7 @@ fn pattern(s: &Stmt, rest: &str) -> Value {
         ("repeat", Value::Bool(repeat)),
         ("by_weight", Value::Bool(by_weight)),
         ("each_once", Value::Bool(each_once)),
+        ("while", phase),
         ("first", Value::Arr(first)),
         ("instead", Value::Arr(instead)),
     ])
@@ -936,8 +941,11 @@ impl Builder {
             // first when … ~ falter instead of sunfall when …`.
             "pattern" => return pattern(s, rest),
             // `encounter hask ~ round by round ~ acts last ~ until …`.
+            // `encounter orrel, sentry_a, sentry_b`: the first, and all of them.
             "encounter" => {
-                f.add("encounter", Value::str(value.trim()));
+                let names: Vec<&str> = value.split(',').map(str::trim).collect();
+                f.add("encounter", Value::str(names[0]));
+                f.add("opponents", strings(names));
                 for c in &s.clauses[1..] {
                     f.phrase(&c.text);
                 }
@@ -1761,6 +1769,11 @@ fn handler(rest: &str, clauses: &[Clause]) -> Value {
     if matches!(words.first(), Some(&("begins" | "ends"))) {
         period = Some(event);
         event = words.remove(0);
+    }
+    // `on pattern unbound begins`: an opponent's phase, by its pattern.
+    if event == "pattern" && matches!(words.get(1), Some(&("begins" | "ends"))) {
+        period = Some("pattern");
+        event = words.remove(1);
     }
     // `on absorb with lumen`: what took it.
     if event == "absorb" && words.first() == Some(&"with") {

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Milestone 23c: a party, several opponents; Ex 11 runs
+
+- `encounter orrel, sentry_a, sentry_b`, each fighting while it stands
+  there; the kind `opponent`; a threat at no one comes to nothing.
+- A party of povs: those with no start of their own begin where the story
+  does, `~ follows me` keeps them together, `~ by ivo` is a command, `~
+  one command each` and `end round`, `lead ivo`.
+- An archetype's margin stats for all like it; an `hp` stat that runs out
+  is down; `heal`, `revive`.
+- `wound … ~ type ion`, met by `~ resistance`, `~ weakness`, `~ immunity`
+  (with `when`); `~ cooldown 3 rounds` and `x.cooling(act)`; pattern phases
+  (`~ while`, `on pattern unbound begins`, `orrel.pattern`); threats `~
+  once`.
+- An `[encounter]` passage that is a place is where the encounter is.
+- Ex 11 checks clean, passes its own tests, and every random raid ends.
+  Milestone 23 is done.
+
 ### Milestone 23b: encounters, generalized
 
 - `~ as fight` (or `negotiation`, `seduction`, `discovery`, `other`, or a
