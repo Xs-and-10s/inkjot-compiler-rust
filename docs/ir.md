@@ -383,6 +383,13 @@ Milestone 19, the page. Only fields were added, so version 3 stands:
   unary `{"top": expr}` (`top of x`); `my x` lowered as `me.x`; a `list`
   insert's `of_each` (`{list hand of each guest}`); the insert `present
   linker`; the functions `max` and `min`.
+- Milestone 23c: an encounter setting's `opponents` (a list) beside
+  `encounter`, and `one_command_each`; a pattern's `while`; `cooldown` (a
+  number of rounds) on an act or threat; `resistance`, `weakness`,
+  `immunity`, each a list of `{"types": [...], "when": expr | null}`; a
+  `wound`'s `type`; effects `heal`, `revive`, `lead`, and `end round`
+  (`{"do": "end", "args": ["round"]}`); handlers `on pattern x begins`
+  (`"period": "pattern"`). A Link's `by` naming a person is its `order`.
 - Milestone 23b: `as` (a list) on an encounter's setting and on an act or
   threat; a pattern's `by_weight` and `each_once`, and a threat's
   `weight` and `when`; `answered_by` may name any tag. Effects `{"do":

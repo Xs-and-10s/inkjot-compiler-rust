@@ -166,6 +166,8 @@ const PATTERNS: &[Pattern] = &[
     p(&["on", "fail:"], "on_fail", Shape::Effect),
     p(&["acts", "last"], "acts_last", Shape::Flag),
     p(&["round", "by", "round"], "round_by_round", Shape::Flag),
+    // `~ one command each`: every able member of the party, once a round.
+    p(&["one", "command", "each"], "one_command_each", Shape::Flag),
     p(&["until"], "until", Shape::Expr),
     p(&["countdown"], "countdown", Shape::Token),
     p(&["plus"], "plus", Shape::Token),
@@ -327,6 +329,26 @@ impl<'a> Fields<'a> {
             return;
         }
         // A table with named columns: `~ columns name, setting`, then
+        // `~ resistance kinetic when self.armoured`, `~ weakness ion`,
+        // `~ immunity cold`: kinds of harm, halved, doubled or none, while
+        // the condition holds. A list for several: `~ weakness ion, fire`.
+        for key in ["resistance", "weakness", "immunity"] {
+            if let Some(rest) = text.strip_prefix(key).and_then(|r| r.strip_prefix(' ')) {
+                let (types, when) = super::split_when(rest);
+                let entry = Value::obj([
+                    ("types", super::strings(types.split(',').map(str::trim))),
+                    ("when", when.unwrap_or(Value::Null)),
+                ]);
+                self.add(key, Value::Arr(vec![entry]));
+                return;
+            }
+        }
+        // `~ cooldown 3 rounds`: once used, it waits that many rounds.
+        if let Some(rest) = text.strip_prefix("cooldown ") {
+            let n = rest.split_whitespace().next().unwrap_or("1");
+            self.add("cooldown", super::token(n));
+            return;
+        }
         // `~ row vampires: "the Vampires", "a village …"`.
         if let Some(cols) = text.strip_prefix("columns ") {
             let cols = cols.split(',').map(|c| Value::str(c.trim())).collect();

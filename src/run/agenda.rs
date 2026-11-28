@@ -386,7 +386,12 @@ impl Run {
                     continue;
                 }
             }
-            self.step(&id, to)?;
+            // A character follows by standing where the pov stands.
+            if story.kind(&id) == Some("character") {
+                self.at.insert(id.clone(), to.to_string());
+            } else {
+                self.step(&id, to)?;
+            }
         }
         Ok(())
     }

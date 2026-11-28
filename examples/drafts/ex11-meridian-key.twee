@@ -19,8 +19,9 @@ Dominion's fleets where to jump. Getting in is the easy part.
 One of the four leads: you look through them, and you give the other three
 one command each, every round. The lead can change hands between fights.
 
-A draft for milestone 23, written before the words it needs exist. New
-words it asks for (see `examples/drafts/README.md`):
+Written for milestone 23 before the words it needs existed; since 23c it
+runs (`tests/ex11_play.rs`). The words it brought in (see `docs/run.md`,
+Encounters):
 
 | Word | Meaning |
 |---|---|
@@ -43,13 +44,17 @@ kind: game
 tags: science fantasy ~ party ~ heist ~ boss fight
 ages: 10..
 mode: solo
-pov: ress
+(((
+The party is the four povs: you look through the lead, and the other
+three follow.
+)))
+pov: ress, ivo, tam, quill
 start: hangar
 
-character ress: "Ress" ~ like vanguard ~ pronouns he ~ selectable
-character ivo: "Ivo" ~ like arcanist ~ pronouns he ~ selectable
-character tam: "Tam" ~ like medic ~ pronouns he ~ selectable
-character quill: "Quill" ~ like scout ~ pronouns he ~ selectable
+character ress: "Ress" ~ like vanguard ~ pronouns he ~ selectable ~ follows me
+character ivo: "Ivo" ~ like arcanist ~ pronouns he ~ selectable ~ follows me
+character tam: "Tam" ~ like medic ~ pronouns he ~ selectable ~ follows me
+character quill: "Quill" ~ like scout ~ pronouns he ~ selectable ~ follows me
 
 place hangar: "the ice hangar"
 place gallery: "the long gallery"
@@ -73,7 +78,15 @@ Kinds of harm. A tag on an archetype counts for everything like it.
 archetype sentry ~ resistance kinetic ~ weakness ion ~ immunity cold
 npc sentry_a: "Sentry A" ~ like sentry ~ in hangar
 npc sentry_b: "Sentry B" ~ like sentry ~ in hangar
-npc orrel: "Prefect Orrel" ~ pronouns she ~ in lift
+(((
+Prefect Orrel, in the Lamplighter frame: a walking furnace of brass and
+hardlight. Armoured, the frame shrugs off kinetic fire; broken, it
+doesn't, and Orrel stops following the drill.
+)))
+npc orrel: "Prefect Orrel" ~ pronouns she ~ in lift ~ state armoured: yes
+~ resistance kinetic when self.armoured
+~ weakness ion when not self.armoured
+~ immunity cold when self.armoured
 
 (((
 The vault's alarm: a threat the world makes, once, when the Key leaves its
@@ -89,30 +102,30 @@ a command too. `hp` runs out: down, not dead, until revived.
 )))
 --
 stat hp: 14
-act strike: cost 0 ~ "a hardlight blade" ~ at opponent here ~ then wound target 3 ~ type kinetic
-act shield_wall: cost 0 ~ "a wall of hardlight before the party" ~ cooldown 3 rounds ~ then cover pov.all
-act taunt: cost 0 ~ "draws the next blow to himself" ~ then block for pov.all
+act strike ~ "a hardlight blade" ~ at opponent here ~ then wound target 3 ~ type kinetic
+act shield_wall ~ "a wall of hardlight before the party" ~ cooldown 3 rounds ~ then cover pov.all
+act taunt ~ "draws the next blow to himself" ~ then block for pov.all
 
 :: arcanist [archetype]
 --
 stat hp: 8
-act ion_bolt: cost 0 ~ "a bolt of blue lightning" ~ at opponent here ~ then wound target 3 ~ type ion
-act frostfall: cost 0 ~ "cold that falls like a curtain" ~ cooldown 2 rounds ~ then wound all(opponent, in: here) 2 ~ type cold
-act unseal: cost 0 ~ "talks an Auric lock open" ~ when here.is(gallery) ~ then set vault_door_open: yes
+act ion_bolt ~ "a bolt of blue lightning" ~ at opponent here ~ then wound target 3 ~ type ion
+act frostfall ~ "cold that falls like a curtain" ~ cooldown 2 rounds ~ then wound all(opponent, in: here) 2 ~ type cold
+act unseal ~ "talks an Auric lock open" ~ when here.is(gallery) ~ then set vault_door_open: yes
 
 :: medic [archetype]
 --
 stat hp: 9
-act mend: cost 0 ~ "a field graft" ~ at character here ~ when not target.down ~ then heal target 4
-act revive: cost 0 ~ "a stimulant, a slap, a prayer" ~ at character here ~ when target.down ~ cooldown 3 rounds ~ then revive target
-act screen: cost 0 ~ "a smoke screen" ~ then prevent all(opponent, in: here)
+act mend ~ "a field graft" ~ at character here ~ when not target.down ~ then heal target 4
+act revive ~ "a stimulant, a slap, a prayer" ~ at character here ~ when target.down ~ cooldown 3 rounds ~ then revive target
+act screen ~ "a smoke screen" ~ then prevent all(opponent, in: here)
 
 :: scout [archetype]
 --
 stat hp: 10
-act snipe: cost 0 ~ "one round, well placed" ~ at opponent here ~ then wound target 4 ~ type kinetic
-act deadeye: cost 0 ~ "the shot you only get once" ~ at opponent here ~ cooldown 4 rounds ~ then wound target 9 ~ type kinetic
-act read_plans: cost 0 ~ "reads the relay's plans off a panel" ~ when here.is(gallery) ~ then learn vent_route
+act snipe ~ "one round, well placed" ~ at opponent here ~ then wound target 4 ~ type kinetic
+act deadeye ~ "the shot you only get once" ~ at opponent here ~ cooldown 4 rounds ~ then wound target 9 ~ type kinetic
+act read_plans ~ "reads the relay's plans off a panel" ~ when here.is(gallery) ~ then learn vent_route
 
 :: sentry [archetype]
 (((
@@ -127,16 +140,10 @@ threat burst: at one(character, in: here, where: not it.down) ~ answered by cove
 
 :: orrel_frame [npc]
 (((
-Prefect Orrel, in the Lamplighter frame: a walking furnace of brass and
-hardlight. Armoured, the frame shrugs off kinetic fire; broken, it
-doesn't, and Orrel stops following the drill.
+Her frame's strength, and the two patterns she fights by.
 )))
 --
 stat hp: 30
-state armoured: yes
-~ resistance kinetic when self.armoured
-~ weakness ion when not self.armoured
-~ immunity cold when self.armoured
 
 pattern drill: lance, sweep_beam, lance, brace ~ repeat ~ one per round ~ while orrel.hp > 15
 pattern unbound: overload, call_sentries, lance, sweep_beam ~ by weight ~ one per round ~ while orrel.hp <= 15
@@ -156,7 +163,7 @@ on pattern unbound begins
 ~ then set orrel.armoured: no
 ~ then say orrel "Enough. Enough drill."
 
-:: hangar
+:: hangar [encounter]
 (((
 The sentries: a first, small encounter with two opponents.
 )))
@@ -177,15 +184,14 @@ hint: "Drones are built to stop bullets. Ivo’s lightning goes straight through
 A lamp narrows to a red point on one of you.
 
 [end]
-> ~ cost 0
-> [[Ress: strike {target}->hangar:after]] ~ strike ~ by ress
-> [[Ress: shield wall->hangar:after]] ~ shield_wall ~ by ress ~ when not ress.cooling(shield_wall)
-> [[Ivo: ion bolt at {target}->hangar:after]] ~ ion_bolt ~ by ivo
-> [[Ivo: frostfall->hangar:after]] ~ frostfall ~ by ivo ~ when not ivo.cooling(frostfall)
-> [[Tam: mend {target}->hangar:after]] ~ mend ~ by tam
-> [[Tam: smoke screen->hangar:after]] ~ screen ~ by tam
-> [[Quill: snipe {target}->hangar:after]] ~ snipe ~ by quill
-> [[Hold->hangar:after]] ~ id hold ~ then end round
+> [[Ress: strike {target}->hangar:round]] ~ strike ~ by ress
+> [[Ress: shield wall->hangar:round]] ~ shield_wall ~ by ress
+> [[Ivo: ion bolt at {target}->hangar:round]] ~ ion_bolt ~ by ivo
+> [[Ivo: frostfall->hangar:round]] ~ frostfall ~ by ivo
+> [[Tam: mend {target}->hangar:round]] ~ mend ~ by tam
+> [[Tam: smoke screen->hangar:round]] ~ screen ~ by tam
+> [[Quill: snipe {target}->hangar:round]] ~ snipe ~ by quill
+> [[Hold->hangar:round]] ~ id hold ~ then end round
 
 :: hangar:after [resolve]
 --
@@ -208,7 +214,7 @@ The second lamp gutters and goes out. The hangar is quiet but for the wind.
 A gallery a hundred yards long, lit by lamps in cages. At the far end, the vault door: a disc of brass with no handle, only an Auric seal that hums.
 > [[Ivo: work the seal->gallery]] ~ unseal ~ by ivo ~ when not vault_door_open
 > [[Quill: read the relay’s plans->gallery]] ~ read_plans ~ by quill ~ when not quill.knows.vent_route
-> [[Give the lead to {target}->gallery]] ~ at character here ~ when target != pov ~ then lead target
+> [[Give the lead to {target}->gallery]] ~ at character here ~ when target != me ~ then lead target
 > [[Through the vault door->vault]] ~ when vault_door_open
 > [[Into the vents->vents]] ~ when quill.knows.vent_route
 
@@ -232,8 +238,12 @@ The light goes out. Then every light in the relay comes on red, and a voice you 
 The freight lift is the only way up. Something very large is standing in it.
 
 
-:: lift
-encounter orrel
+:: lift [encounter]
+(((
+Orrel, and the sentries if she calls them back up: an opponent fights only
+while it stands here.
+)))
+encounter orrel, sentry_a, sentry_b
 ~ as fight
 ~ round by round
 ~ one command each
@@ -266,18 +276,17 @@ Orrel speaks into her collar.
 Her armour gleams, unscratched.
 
 [end]
-> ~ cost 0
-> [[Ress: strike {target}->lift:after]] ~ strike ~ by ress
-> [[Ress: shield wall->lift:after]] ~ shield_wall ~ by ress ~ when not ress.cooling(shield_wall)
-> [[Ress: taunt->lift:after]] ~ taunt ~ by ress
-> [[Ivo: ion bolt at {target}->lift:after]] ~ ion_bolt ~ by ivo
-> [[Ivo: frostfall->lift:after]] ~ frostfall ~ by ivo ~ when not ivo.cooling(frostfall)
-> [[Tam: mend {target}->lift:after]] ~ mend ~ by tam
-> [[Tam: revive {target}->lift:after]] ~ revive ~ by tam ~ when not tam.cooling(revive)
-> [[Tam: smoke screen->lift:after]] ~ screen ~ by tam
-> [[Quill: snipe {target}->lift:after]] ~ snipe ~ by quill
-> [[Quill: deadeye on {target}->lift:after]] ~ deadeye ~ by quill ~ when not quill.cooling(deadeye)
-> [[Hold->lift:after]] ~ id hold_lift ~ then end round
+> [[Ress: strike {target}->lift:round]] ~ strike ~ by ress
+> [[Ress: shield wall->lift:round]] ~ shield_wall ~ by ress
+> [[Ress: taunt->lift:round]] ~ taunt ~ by ress
+> [[Ivo: ion bolt at {target}->lift:round]] ~ ion_bolt ~ by ivo
+> [[Ivo: frostfall->lift:round]] ~ frostfall ~ by ivo
+> [[Tam: mend {target}->lift:round]] ~ mend ~ by tam
+> [[Tam: revive {target}->lift:round]] ~ revive ~ by tam
+> [[Tam: smoke screen->lift:round]] ~ screen ~ by tam
+> [[Quill: snipe {target}->lift:round]] ~ snipe ~ by quill
+> [[Quill: deadeye on {target}->lift:round]] ~ deadeye ~ by quill
+> [[Hold->lift:round]] ~ id hold_lift ~ then end round
 
 :: lift:after [resolve]
 --
@@ -333,7 +342,7 @@ A weakness to ion: 3, doubled, of 6.
 :: bullets_glance_off_the_frame [test]
 start: lift
 do: "Fight"
-do: "Quill: snipe Orrel"
+do: "Quill: snipe Prefect Orrel"
 expect: orrel.hp == 28
 (((
 A resistance to kinetic while armoured: 4, halved.
@@ -349,11 +358,11 @@ expect link: "Quill: snipe Sentry B"
 :: a_cooldown_waits [test]
 start: lift
 do: "Fight"
-do: "Quill: deadeye on Orrel"
+do: "Quill: deadeye on Prefect Orrel"
 do: "Hold"
 do: "Go on"
 expect: quill.cooling(deadeye)
-expect no link: "Quill: deadeye on Orrel"
+expect no link: "Quill: deadeye on Prefect Orrel"
 
 :: the_frame_breaks_at_half [test]
 start: lift
@@ -366,10 +375,31 @@ expect: orrel.pattern.next in [overload, call_sentries, lance, sweep_beam]
 
 :: the_lead_changes_hands [test]
 start: gallery
+given: move ivo to gallery
 do: "Give the lead to Ivo"
-expect: pov == ivo
+expect: me == ivo
 
 :: the_alarm_rings_out_of_turn [test]
 start: vault
 do: "Take the Key"
 expect: ress.hp == 13 and quill.hp == 9
+
+:: a_fallen_party_is_captured [test]
+start: lift
+do: "Fight"
+given: set ress.hp: 0
+given: set ivo.hp: 0
+given: set tam.hp: 0
+given: set quill.hp: 0
+do: "Hold"
+expect: encounter.over
+do: "…"
+expect at: captured
+
+:: a_downed_ally_can_be_revived [test]
+start: lift
+do: "Fight"
+given: set ivo.hp: 0
+expect no link: "Ivo: ion bolt at Prefect Orrel"
+do: "Tam: revive Ivo"
+expect: ivo.hp == 4 and not ivo.down

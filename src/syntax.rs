@@ -186,6 +186,10 @@ pub(crate) const EFFECTS: &[&str] = &[
     // `answer ben`: a debate's counter; `unleash klaxon`: a threat let loose.
     "answer",
     "unleash",
+    // `heal target 4`, `revive target`, `lead ivo`: a party's words.
+    "heal",
+    "revive",
+    "lead",
 ];
 
 /// Is this statement an effect? `reveal` is also a setting, `reveal: by
@@ -314,6 +318,8 @@ pub(crate) const BUILTIN_TAGS: &[&str] = &[
     "person",
     "linker",
     "living",
+    // The opponents of the encounter under way, still standing.
+    "opponent",
     "character",
     "npc",
     "item",
