@@ -25,14 +25,26 @@
 //!   page: in its place is a run of `█`, one for each character hidden,
 //!   styled `redacted`. A runtime draws it as a bar; only its length is
 //!   given away.
+//!
+//! And two things a runtime would otherwise have to read out of the words:
+//!
+//! - **Who speaks.** A line of dialogue carries its `Speech`: the speaker's
+//!   id, their name as the reader knows it, and the stage direction. The
+//!   cue itself (`Leo (to you): `) stays at the front of the runs, each of
+//!   its runs styled `cue` (and the direction's `direction` too), so a
+//!   runtime may set it apart or leave it out; `plain()` keeps it.
+//! - **List entries.** `{list the_list}` gives a paragraph per entry, each
+//!   carrying its `Item`: the list, the entry's mark, and whether it is
+//!   struck.
 
 /// A stretch of text in one style.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Span {
     pub text: String,
-    /// `italic`, `bold`, `strikethrough`, `redacted`, in that order; empty for
-    /// plain text. A `redacted` run's text is `█`, one for each character
-    /// hidden.
+    /// `italic`, `bold`, `strikethrough`, `redacted`, `cue`, `direction`, in
+    /// that order; empty for plain text. A `redacted` run's text is `█`, one
+    /// for each character hidden. `cue` marks a speaker's cue at the front of
+    /// a line of dialogue, and `direction` its stage direction.
     pub style: Vec<&'static str>,
     /// A wait before this run is shown, within its paragraph. Only a run
     /// appended after a pause has one; a paragraph's own wait is its
@@ -79,6 +91,30 @@ pub struct Quote {
     pub first: bool,
 }
 
+/// Who speaks a line of dialogue (`dialogue: script`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Speech {
+    /// The speaker's id (`leo`); the pov's own id for a line of the pov's.
+    /// `None` while the speaker's name is redacted.
+    pub who: Option<String>,
+    /// Their name as the reader knows it: `shown as` until `reveal`, then
+    /// the name. `None` while it is redacted.
+    pub name: Option<String>,
+    /// The stage direction, as written: `to you`.
+    pub direction: Option<String>,
+}
+
+/// An entry of a list shown with `{list …}`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Item {
+    /// The list it is an entry of: `the_list`.
+    pub list: String,
+    /// Its mark, if it has one: `pending`.
+    pub mark: Option<String>,
+    /// Struck through.
+    pub struck: bool,
+}
+
 /// One paragraph.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Para {
@@ -89,6 +125,10 @@ pub struct Para {
     pub verse: bool,
     /// The blockquote this paragraph is part of, if any.
     pub quote: Option<Quote>,
+    /// A line of dialogue: who speaks it.
+    pub speech: Option<Speech>,
+    /// An entry of a list.
+    pub item: Option<Item>,
 }
 
 impl Para {
@@ -107,9 +147,16 @@ impl Para {
         }
         let mut style: Vec<&'static str> = style.to_vec();
         style.sort_by_key(|s| {
-            ["italic", "bold", "strikethrough", "redacted"]
-                .iter()
-                .position(|k| k == s)
+            [
+                "italic",
+                "bold",
+                "strikethrough",
+                "redacted",
+                "cue",
+                "direction",
+            ]
+            .iter()
+            .position(|k| k == s)
         });
         style.dedup();
         match self.runs.last_mut() {
@@ -146,6 +193,8 @@ impl Para {
             pause: self.pause,
             verse: self.verse,
             quote: self.quote.clone(),
+            speech: self.speech.clone(),
+            item: self.item.clone(),
             ..Para::default()
         };
         let mut seen = 0;

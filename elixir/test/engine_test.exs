@@ -205,6 +205,64 @@ defmodule Inkjot.EngineTest do
     end
   end
 
+  test "build writes the same bytes as the checked-in IR" do
+    for name <- @examples do
+      {:ok, ir} = Engine.build(File.read!("examples/#{name}.twee"))
+      assert ir == File.read!("examples/ir/#{name}.json"), name
+    end
+  end
+
+  test "a view says who speaks, what is a list's entry, the title, and each option's label",
+       %{inklinks: inklinks} do
+    {:ok, state} = Engine.start(inklinks["ex3-the-fall-of-the-old-regime"], 1)
+    view = Engine.view(state)
+    assert Map.has_key?(view, :title)
+    assert Enum.all?(view.text, &(Map.has_key?(&1, :speech) and Map.has_key?(&1, :item)))
+
+    speeches =
+      for %{speech: %{} = s} = p <- all_text(inklinks["ex3-the-fall-of-the-old-regime"]),
+          do: {s, p}
+
+    assert speeches != []
+
+    for {speech, para} <- speeches do
+      assert %{who: who, name: name, direction: _} = speech
+      assert is_binary(who) and is_binary(name)
+      assert String.starts_with?(para.plain, name)
+      assert Enum.any?(para.runs, &("cue" in &1.style))
+    end
+
+    {:ok, ex2} = Engine.start(inklinks["ex2-the-ninefold-cell"], 1)
+
+    for ask <- Engine.view(ex2).asks do
+      assert length(ask.labels) == length(ask.options)
+      assert length(ask.method_labels) == length(ask.methods)
+      assert Map.has_key?(ask, :max)
+    end
+  end
+
+  # Every paragraph shown on a few random readings.
+  defp all_text(inklink) do
+    for seed <- 1..5, reduce: [] do
+      acc ->
+        {:ok, state} = Engine.start(inklink, seed, %{})
+        acc ++ walk(state, seed, 40)
+    end
+  end
+
+  defp walk(state, _pick, 0), do: Engine.view(state).text
+
+  defp walk(state, pick, n) do
+    case something(state, pick) do
+      nil ->
+        Engine.view(state).text
+
+      action ->
+        {:ok, next} = Engine.act(state, action)
+        Engine.view(state).text ++ walk(next, pick * 31 + 7, n - 1)
+    end
+  end
+
   test "build compiles source, or says what is wrong" do
     assert {:ok, ir} = Engine.build(File.read!("examples/ex3-the-fall-of-the-old-regime.twee"))
     assert {:ok, _} = Engine.load(ir)

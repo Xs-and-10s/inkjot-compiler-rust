@@ -18,7 +18,8 @@
 //!   else `nil`. A term of the wrong shape raises `ArgumentError`.
 
 use inkjot::engine::{
-    Action, Event, Inklink, Para, Pause, Quote, Refused, Start, State, View, ENGINE_VERSION,
+    Action, Event, Inklink, Item, Para, Pause, Quote, Refused, Speech, Start, State, View,
+    ENGINE_VERSION,
 };
 use inkjot::json::Value;
 use rustler::{Atom, Binary, Encoder, Env, NifResult, ResourceArc, Term};
@@ -110,8 +111,42 @@ fn para_term<'a>(env: Env<'a>, p: &Para) -> Term<'a> {
             ("pause", pause_term(env, p.pause)),
             ("verse", p.verse.encode(env)),
             ("quote", quote_term(env, p.quote.as_ref())),
+            ("speech", speech_term(env, p.speech.as_ref())),
+            ("item", item_term(env, p.item.as_ref())),
         ],
     )
+}
+
+/// Who speaks a line: `nil`, or `%{who: "leo", name: "Leo", direction:
+/// "to you" | nil}` (`who` and `name` are `nil` while the name is redacted).
+fn speech_term<'a>(env: Env<'a>, speech: Option<&Speech>) -> Term<'a> {
+    match speech {
+        Some(s) => atom_map(
+            env,
+            &[
+                ("who", s.who.encode(env)),
+                ("name", s.name.encode(env)),
+                ("direction", s.direction.encode(env)),
+            ],
+        ),
+        None => rustler::types::atom::nil().encode(env),
+    }
+}
+
+/// A list's entry: `nil`, or `%{list: "the_list", mark: "pending" | nil,
+/// struck: false}`.
+fn item_term<'a>(env: Env<'a>, item: Option<&Item>) -> Term<'a> {
+    match item {
+        Some(i) => atom_map(
+            env,
+            &[
+                ("list", i.list.encode(env)),
+                ("mark", i.mark.encode(env)),
+                ("struck", i.struck.encode(env)),
+            ],
+        ),
+        None => rustler::types::atom::nil().encode(env),
+    }
 }
 
 /// The blockquote a paragraph is part of: `nil`, or `%{kind: "letter", by:
@@ -186,8 +221,11 @@ fn view_term<'a>(env: Env<'a>, v: &View) -> Term<'a> {
                     ("kind", a.kind.encode(env)),
                     ("prompt", a.prompt.encode(env)),
                     ("options", a.options.encode(env)),
+                    ("labels", a.labels.encode(env)),
                     ("methods", a.methods.encode(env)),
+                    ("method_labels", a.method_labels.encode(env)),
                     ("length", a.length.encode(env)),
+                    ("max", a.max.encode(env)),
                     ("voted", a.voted.encode(env)),
                 ],
             )
@@ -198,6 +236,7 @@ fn view_term<'a>(env: Env<'a>, v: &View) -> Term<'a> {
         &[
             ("nib", v.nib.encode(env)),
             ("tags", v.tags.encode(env)),
+            ("title", v.title.encode(env)),
             ("pov", v.pov.encode(env)),
             ("now", v.now.encode(env)),
             (
@@ -299,7 +338,8 @@ fn engine_version() -> u32 {
 #[rustler::nif(schedule = "DirtyCpu")]
 fn build<'a>(env: Env<'a>, source: String) -> Term<'a> {
     match inkjot::build(&source) {
-        Ok(ir) => ok(env, ir.to_string().encode(env)),
+        // The same bytes as `inkjot build` and `examples/ir/`.
+        Ok(ir) => ok(env, format!("{ir}\n").encode(env)),
         Err(report) => {
             let messages: Vec<String> = report
                 .diags
