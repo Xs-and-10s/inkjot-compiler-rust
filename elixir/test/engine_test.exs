@@ -255,6 +255,90 @@ defmodule Inkjot.EngineTest do
     assert Engine.view(again).nib == "rung"
   end
 
+  @a_cellar """
+  :: StoryTitle
+  Cellar
+
+  :: StoryData
+  {"ifid": "x", "format": "Inkjot", "format-version": "0.6.0", "start": "hall"}
+
+  :: Inklink [config]
+  kind: story
+  mode: solo
+  pov: ann
+  character ann: "Ann" ~ selectable ~ pronouns she
+  place hall: "the hall"
+  place cellar: "the cellar"
+  way stair: hall - cellar
+  checkpoint below ~ on death
+
+  :: hall
+  The hall.
+  > [[Light a candle->hall:candle]]
+  > [[Go down->cellar]]
+
+  :: hall:candle [act]
+  retell: "{me} lit a candle in the hall."
+  --
+  You light it.
+
+  :: cellar
+  checkpoint below
+  --
+  The cellar.
+  > [[Touch the wire->cellar:wire]]
+  > [[Cut the wire->cellar:cut]]
+
+  :: cellar:wire [act]
+  retell: "In the cellar she touched the wire."
+  kill me
+  --
+  It is live.
+
+  :: cellar:cut [act]
+  retell: "She cut the wire instead."
+  --
+  Snip.
+
+  :: retelling [retell]
+  retell: by turn
+  ~ one chapter per room, on first visit
+  ~ fold deaths into "Again, and again."
+  --
+  {retold}
+  """
+
+  test "the retelling, each part with its kind, the same after a replay" do
+    {:ok, ir} = Engine.build(@a_cellar)
+    {:ok, inklink} = Engine.load(ir)
+    {:ok, state} = Engine.start(inklink, 1, %{})
+    assert Engine.retelling(state) == []
+
+    take = fn state, label ->
+      link = Enum.find(Engine.view(state).links, &(&1.label == label))
+      {:ok, next} = Engine.take_link(state, link.id)
+      next
+    end
+
+    told =
+      Enum.reduce(
+        ["Light a candle", "Go down", "Touch the wire", "Cut the wire"],
+        state,
+        &take.(&2, &1)
+      )
+
+    assert Engine.retelling(told) == [
+             %{kind: "chapter", text: "The hall"},
+             %{kind: "paragraph", text: "Ann lit a candle in the hall."},
+             %{kind: "chapter", text: "The cellar"},
+             %{kind: "folded", text: "Again, and again."},
+             %{kind: "paragraph", text: "She cut the wire instead."}
+           ]
+
+    {:ok, again} = Engine.replay(inklink, 1, %{}, Engine.actions(told))
+    assert Engine.retelling(again) == Engine.retelling(told)
+  end
+
   test "a table: seats, a view each, actions as a seat, and a log that replays" do
     {:ok, ir} = Engine.build(File.read!("examples/drafts/ex7-mafia.twee"))
     {:ok, inklink} = Engine.load(ir)
@@ -270,6 +354,7 @@ defmodule Inkjot.EngineTest do
     draw = Enum.find(Engine.view(named).links, &(&1.label == "Draw the syndicate"))
     assert {:error, {:not_offered, _, _}} = Engine.act(named, {:take_link, draw.id})
     {:ok, drawn} = Engine.act(named, {:as, "guest_2", {:take_link, draw.id}})
+
     for seat <- Engine.seats(drawn) do
       assert {:ok, %{nib: "drawn"}} = Engine.view(drawn, seat)
     end
@@ -369,7 +454,13 @@ defmodule Inkjot.EngineTest do
     {:ok, state} = Engine.start(inklink, 1)
 
     assert [first, second, verse] = Engine.view(state).text
-    assert %{pause: nil, verse: false, runs: [_, %{text: "The lights die.", pause: %{ms: 2000, kind: "after"}}]} = first
+
+    assert %{
+             pause: nil,
+             verse: false,
+             runs: [_, %{text: "The lights die.", pause: %{ms: 2000, kind: "after"}}]
+           } = first
+
     assert %{pause: %{ms: 4000, kind: "after"}} = second
     assert %{plain: "Flame for the fool,", verse: true} = verse
   end
