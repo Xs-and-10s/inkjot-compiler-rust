@@ -17,8 +17,9 @@ property test in `tests/engine.rs`.
 Every state also carries the **events** the action that made it caused,
 for the platform's log (below).
 
-This is a solo engine. Cohort play and Inquest forks come in later
-milestones (see the end).
+It plays solo readings and tables (`Start.seats`, `Action::As`; A table,
+below), and Inquests' forks (`forks`, `take_fork`). What it does not do yet
+is at the end.
 
 ## Calls
 
@@ -56,9 +57,9 @@ assert_eq!(again.view(), state.view());
 | `state.retelling()` | `Vec<String>` | The reading told back, a paragraph each, as the story's `[retell]` passage says (`run.md`, The retelling). |
 | `state.retelling_told()` | `Vec<Told>` | The same, each part with its kind (`ToldKind::Chapter`, `Paragraph`, `Folded`), so a page can set headings apart. |
 | `state.actions()`, `state.seed()`, `state.started()` | the log | What to persist. |
-| `state.forks(link, from)` | `Vec<Link>` | The forks behind one offered Link, in the order written. `from`: the passage asked from, when it is a later one (pass the earlier visit's state). Never part of the view |
-| `state.any_forks(from)` | `bool` | Whether any fork may be taken here: flow D's "Noted" or Inquest mode |
-| `state.take_fork(fork, from)` | `State` | Only a fork `forks` would show. Spending an Inquest is the platform's |
+| `state.forks(link, from)` | `Vec<Link>` | The forks behind one offered Link, in the order written. `from`: the passage asked from, when it is a later one (pass the earlier visit's state). `None` means this state's own Nib, and so does that Nib's name: the two are the same. Never part of the view |
+| `state.any_forks(from)` | `bool` | Whether any fork may be taken here: flow D's "Noted" or Inquest mode. `from` as for `forks` |
+| `state.take_fork(fork, from)` | `State` | Only a fork `forks` would show. `from` as for `forks`; the log keeps it as given, so pass `None` for "here" and the log stays the same however the reading is rebuilt. Spending an Inquest is the platform's |
 | `inklink.asked_from(nib)` | `Vec<String>` | The passages whose forks may be asked for from `nib`. Static |
 | `inklink.map()` | `StoryMap` | The story as a graph (below). Static |
 
@@ -99,12 +100,48 @@ decides who sees them.
 |---|---|
 | `nib` | The Nib the pov is at. |
 | `tags` | Its tags: `finale`, `ending`, `epilogue`, `act`. |
+| `title` | Its `title: "…"`, if the passage has one; else none. For a heading over the Nib, or a reading's path. |
 | `pov` | Who the Linker looks through. |
 | `now` | The clock's stop. |
-| `text` | The paragraphs the last action (or the start) showed, in order: `Para`s, each a list of `Span { text, style, pause }` with `style` from `italic`, `bold`, `strikethrough`, `redacted`. A `redacted` span's text is `█`, one for each character hidden: redacted words never reach the view, only their length. A `Para` also has `pause` (a `Pause { ms, kind }` to wait after the paragraph before it, from `[after 2s]` or `[beat 2s]`), `verse`, and `quote` (a `Quote { kind, by, first }` for a paragraph in a `[quote …]` block, `first` on the one that begins it); a span's `pause` is set only on text appended after a wait. `Para::plain()` reads one as text. See `run.md`, Text. |
+| `text` | The paragraphs the last action (or the start) showed, in order: `Para`s, each a list of `Span { text, style, pause }` with `style` from `italic`, `bold`, `strikethrough`, `redacted`, `cue`, `direction`. A `redacted` span's text is `█`, one for each character hidden: redacted words never reach the view, only their length. A `Para` also has `pause` (a `Pause { ms, kind }` to wait after the paragraph before it, from `[after 2s]` or `[beat 2s]`), `verse`, `quote` (a `Quote { kind, by, first }` for a paragraph in a `[quote …]` block, `first` on the one that begins it), `speech` and `item` (below); a span's `pause` is set only on text appended after a wait. `Para::plain()` reads one as text. See `run.md`, Text. |
 | `links` | The Links offered: `{ id, label, due_in }`, the label a `Para`. `due_in` is set on a Link timed in real time (`~ after 5m`): the milliseconds left before it is taken by itself. It cannot be taken (`not_offered`); its time runs from when it was first offered this turn, and the platform counts it down and sends `Wait`. |
-| `asks` | The open inputs: `{ kind, prompt, options, methods, length, voted }`. |
+| `asks` | The open inputs: `{ kind, prompt, options, labels, methods, method_labels, length, max, voted }` (Asks, below). |
 | `over` | Nothing offered, nothing asked: the reading has ended. |
+
+**Who speaks.** A line of dialogue (`@leo …`, under `dialogue: script` or
+not) carries `speech: Speech { who, name, direction }`: the speaker's id,
+their name as the reader knows it (`shown as` until `reveal`, then the
+name, as the cue shows it), and the stage direction as written (`to you`).
+While the speaker's name is redacted, `who` and `name` are none and the cue
+is a bar. The cue stays at the front of the runs, so `plain()` reads
+`Leo (to you): …`; each of its runs is styled `cue`, and the direction's
+`direction` too, so a page can set the cue apart, restyle it per speaker,
+or drop it and draw `name` itself. Every paragraph of one speech has the
+same `speech`; other paragraphs have none.
+
+**List entries.** `{list the_list}` shows a paragraph per entry, each with
+`item: Item { list, mark, struck }`: the list, the entry's mark
+(`pending`), and whether it is struck. The text is the entry as shown,
+`Leo (pending)`, struck through when struck, so a page that ignores `item`
+still reads right. A heading line before the list is an ordinary
+paragraph.
+
+**Asks.** Each open input, and how it is answered:
+
+| `kind` | Asked by | Fields it fills | Answer |
+|---|---|---|---|
+| `name input` | `{name input for: me.name, max: 12}` | `prompt`, `max` | `Answer([name])`: one or more words, joined with spaces; not empty, at most `max` characters |
+| `text input` | `{text input for: report, max: 600}` | `prompt`, `max` | `Answer([text])`: anything, at most `max` characters |
+| `choose input` | `{choose input for: pick, from: cantrip, length: 3}` | `prompt`, `options`, `labels`, `length` | `Answer([option, …])`: options by id, in order; exactly `length` of them when it is set. With `length: 1` the story keeps one value, not a list |
+| `ballot` | `{ballot for: chosen_special, from: specials, voters: all(guest)}` | `prompt`, `options`, `labels`, `voted` | `Answer([option])`, once per voter; refused (`bad_answer`) for anyone not among `voters:`. Not asked once decided |
+| `note` | `{note who: cover, is: suspect ~ in notebook}` | `prompt`, `options` and `labels` (whom), `methods` and `method_labels` (what) | `Answer([whom, what])`. A note the story refuses is not an error: the text says why, and nothing is kept |
+| `accuse` | `{accuse who: suspect, how: scenario.methods, …}`, the jury | `prompt`, `options` and `labels` (the suspects), `methods` and `method_labels` (how; empty when the jury asks no how), `voted` | `Vote { who, how, proof }` (`how` is `""` when there are no methods). Not asked once decided |
+
+`options` and `methods` are ids; `labels` and `method_labels` are their
+names as the reader knows them, in the same order (a bar while redacted),
+for the buttons. `voted` says whether the Linker being served has voted.
+An `Answer` goes to the first open input that is not the jury, so a page
+answers them in the order they are listed.
 
 **`Refused`**: `{ kind, message, at }`. `kind.code()` gives a stable name
 for an Elixir atom:
@@ -164,7 +201,12 @@ rates its rules model predicts). Values are JSON: numbers, text, ids,
 Nib put in front of the Linker again. `passed` lists the passages the
 action entered before the one shown (an act, a `next:` hop, a checkpoint's
 fall back), oldest first. `visit` counts arrivals: it does not go up when
-an act shows its result and leaves the pov where it was.
+an act shows its result and leaves the pov where it was. It is the story's
+own count, the one `visits` and `visited` read: it belongs to the path the
+reading kept, so a rewind, a death's fall back, or a fork taken from an
+earlier state takes it back with everything else. "Re-reads" from `visit`
+are re-reads along the kept path; how often a Nib was put on screen at all
+is the count of `nib_shown` events in the stream.
 
 **Finales and endings.** A `[finale]` passage is an ending, and its name is
 the ending's id. An Inklink may have many, reached by Links (Ex 2, Ex 3) or
@@ -179,9 +221,10 @@ its own, several may share one, and a finale may lead to a run of them
 the next book). The ending stays the last `[finale]` passed, so tag only
 the true ending `[finale]`, and the epilogues after it `[epilogue]`.
 
-**Not yet.** Whether a step reports what it changed (events.md §9.8) waits
-for a way to mark values worth tracking (`~ track`?) in v0.6. Cohort play
-will add locks, claims and clashes, in a stream of the shared world.
+**What changed.** A step reports what it changed for the values marked
+`~ track`, in `nib_shown.changes` (events.md §9.8). **Not yet:** at a
+table, the engine's events are the actor's; locks, claims and clashes in a
+stream of the shared world are still to come.
 
 ## The log, and what to persist
 
@@ -249,7 +292,7 @@ itself stays dependency-free: Rustler is only in `inkjot_nif`.
 
 ```elixir
 # The platform's mix.exs
-{:inkjot, github: "Xs-and-10s/inkjot-compiler-rust", tag: "v0.6.1"}
+{:inkjot, github: "Xs-and-10s/inkjot-compiler-rust", tag: "v0.6.2"}
 ```
 
 It needs Elixir 1.15 or later and a Rust toolchain (1.91 or later) where it
@@ -261,7 +304,12 @@ is compiled: Rustler builds the crate in release mode with `mix compile`.
 %{nib: nib, links: links, text: text} = Inkjot.Engine.view(state)
 # text: [%{plain: "…", runs: [%{text: "…", style: ["italic"], pause: nil}],
 #         pause: nil | %{ms: 2000, kind: "after"}, verse: false,
-#         quote: nil | %{kind: "letter", by: "A. K." | nil, first: true}}]
+#         quote: nil | %{kind: "letter", by: "A. K." | nil, first: true},
+#         speech: nil | %{who: "leo" | nil, name: "Leo" | nil, direction: "to you" | nil},
+#         item: nil | %{list: "the_list", mark: "pending" | nil, struck: false}}]
+# title: nil | "The Far Bank"
+# asks: [%{kind: "choose input", prompt: "…", options: ["frost"], labels: ["frost"],
+#          methods: [], method_labels: [], length: 3, max: nil, voted: false}]
 # links: [%{id: "…", label: "plain label", runs: [%{text, style}], due_in: nil | 300_000}]
 # {:ok, later} = Inkjot.Engine.act(state, {:wait, 300_000})
 {:ok, next} = Inkjot.Engine.take_link(state, hd(links).id)
@@ -271,7 +319,7 @@ is compiled: Rustler builds the crate in release mode with `mix compile`.
 
 | Call | Returns | Scheduler |
 |---|---|---|
-| `build(source)` | `{:ok, ir_json}` or `{:error, [message]}` | dirty CPU |
+| `build(source)` | `{:ok, ir_json}` or `{:error, [message]}`; the same bytes as `inkjot build` writes and `examples/ir/` holds, so an IR can be checked against its source with `cmp` | dirty CPU |
 | `load(ir_json)` | `{:ok, inklink}` | dirty CPU |
 | `meta(inklink)` | a map with atom keys | normal |
 | `start(inklink, seed, start \\ %{})` | `{:ok, state}` | dirty CPU |

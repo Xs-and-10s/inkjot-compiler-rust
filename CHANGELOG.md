@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.2 (29 Nov 2026)
+
+For the platform's second handoff (`docs/platform/handoff-2.md`). Every
+change is a new field in the view; the IR, the events and `ENGINE_VERSION`
+are unchanged.
+
+- Who speaks: a line of dialogue carries `speech` (`who`, `name` as the
+  reader knows it, `direction`; none while the name is redacted), and the
+  cue's runs are styled `cue` (the direction's `direction` too).
+- A `{list …}` entry's paragraph carries `item` (`list`, `mark`,
+  `struck`).
+- `view.title`: the shown passage's title.
+- Asks: `labels` and `method_labels` (names as the reader knows them,
+  beside the ids) and `max`; `engine.md` has a table of every ask's kind,
+  its fields and its answer. An ask's prompt no longer names a redacted
+  option.
+- `Inkjot.Engine.build/1` returns the same bytes as `inkjot build` and
+  `examples/ir/`.
+- `engine.md`: what the engine plays now, `~ track` and `changes`, `from:
+  nil` for forks, and what `visit` counts.
+
 ## 0.6.1 (28 Nov 2026)
 
 The retelling through the NIF, for the platform. Additive: the IR, the

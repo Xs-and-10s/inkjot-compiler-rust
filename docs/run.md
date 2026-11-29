@@ -173,7 +173,10 @@ shown as written, being entries, not sentences.
 `cue directions: italic`, each a list of `capital`, `upper`, `bold` and
 `italic`. Names are capitalised whatever the list says. A direction is
 shown, in its parentheses: `@fenwick (to you)` reads "Mr. Fenwick (to
-you): …".
+you): …". In the engine's view the cue's runs are styled `cue` (the
+direction's `direction` too), and the paragraph says who speaks
+(`speech`), so a page need not read the words to know (`engine.md`, Who
+speaks). A `{list …}`'s entries likewise each say they are one (`item`).
 
 **`narration:`** says whose words the engine writes for the pov in prose:
 `{me}`. `narration: second person` reads "you"; `first person` reads "I"

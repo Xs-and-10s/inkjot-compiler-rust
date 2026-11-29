@@ -37,7 +37,7 @@ use crate::json::Value;
 use crate::period::{Calendar, Each, Period};
 pub use inputs::Ask;
 pub use map::{Edge, Node, StoryMap};
-pub use prose::{Para, Pause, Quote, Span, BAR};
+pub use prose::{Item, Para, Pause, Quote, Span, Speech, BAR};
 pub use retell::{Told, ToldKind};
 pub use value::V;
 
@@ -630,6 +630,11 @@ impl Story {
 
     pub fn passage_tags(&self, passage: &str) -> &[String] {
         self.passages.get(passage).map_or(&[], |p| &p.tags)
+    }
+
+    /// A passage's `title: "…"`, if it has one.
+    pub fn passage_title(&self, passage: &str) -> Option<&str> {
+        self.passages.get(passage).and_then(|p| p.title.as_deref())
     }
 
     /// The `pov:` setting: who a Linker looks through, the default first.
@@ -2886,9 +2891,12 @@ impl Run {
                 }
                 Some("link") if show => links.extend(self.expand(node)?),
                 Some("prose") | Some("speech") if show => {
-                    let lead = match f(node, "who").as_str() {
-                        Some(who) => self.cue(who, f(node, "direction").as_str())?,
-                        None => Para::default(),
+                    let (lead, speech) = match f(node, "who").as_str() {
+                        Some(who) => {
+                            let (lead, speech) = self.cue(who, f(node, "direction").as_str())?;
+                            (lead, Some(speech))
+                        }
+                        None => (Para::default(), None),
                     };
                     for (i, para) in f(node, "paragraphs")
                         .as_arr()
@@ -2900,6 +2908,8 @@ impl Run {
                         if i == 0 {
                             text.extend(lead.clone());
                         }
+                        // Every paragraph of a speech is the speaker's.
+                        text.speech = speech.clone();
                         let kept = text.len();
                         self.line_start = kept;
                         let mut more = Vec::new();
@@ -2917,6 +2927,9 @@ impl Run {
                         match self.output.last_mut() {
                             Some(last) if append && i == 0 => {
                                 last.push(" ", &[]);
+                                if last.speech.is_none() {
+                                    last.speech = text.speech.take();
+                                }
                                 last.extend(text);
                             }
                             _ => {
@@ -2939,12 +2952,13 @@ impl Run {
     }
 
     /// A speech cue: `Fenwick (to you): `, styled as `cue names:` and `cue
-    /// directions:` say. A cue always names the speaker, the pov too: a
+    /// directions:` say, every run of it `cue` (the direction `direction`
+    /// too); and who speaks, for the paragraph's `speech`. A cue always names the speaker, the pov too: a
     /// witness's line reads "Martha Rudd: …" in a testimony told in the
     /// first person (decided 21 Nov 2026); `narration:` changes the words
     /// in prose only. A name is capitalised, being at the start of a line,
     /// unless it is `~ keep case`.
-    fn cue(&mut self, who: &str, direction: Option<&str>) -> R<Para> {
+    fn cue(&mut self, who: &str, direction: Option<&str>) -> R<(Para, prose::Speech)> {
         let story = Arc::clone(&self.story);
         let id = if syntax_pov(who) {
             self.pov.clone()
@@ -2960,6 +2974,7 @@ impl Run {
                     "italic" => Some("italic"),
                     _ => None,
                 })
+                .chain(["cue"])
                 .collect()
         };
         let cased = |text: String, list: &[String]| -> String {
@@ -2972,6 +2987,11 @@ impl Run {
             }
         };
         let mut lead = Para::default();
+        let mut speech = prose::Speech {
+            who: None,
+            name: None,
+            direction: direction.map(str::to_string),
+        };
         if self.is_redacted(&id)? {
             let n = self.label(&id).chars().count();
             lead.push_bar(n, &marks(&names));
@@ -2982,14 +3002,18 @@ impl Run {
             } else {
                 capital_first(&name)
             };
-            lead.push(&cased(name, &names), &marks(&names));
+            lead.push(&cased(name.clone(), &names), &marks(&names));
+            speech.who = Some(id.clone());
+            speech.name = Some(name);
         }
         if let Some(d) = direction {
-            lead.push(" ", &[]);
-            lead.push(&cased(format!("({d})"), &directions), &marks(&directions));
+            lead.push(" ", &["cue"]);
+            let mut style = marks(&directions);
+            style.push("direction");
+            lead.push(&cased(format!("({d})"), &directions), &style);
         }
-        lead.push(": ", &[]);
-        Ok(lead)
+        lead.push(": ", &["cue"]);
+        Ok((lead, speech))
     }
 
     /// Is this thing's name redacted now: `~ redacted until c`, and not c?
@@ -3228,6 +3252,7 @@ impl Run {
                         },
                     };
                     let mut lines: Vec<Para> = Vec::new();
+                    let list = name.to_string();
                     for e in entries {
                         let mut label = match &e.label {
                             Some(text) => self.text_para(text)?,
@@ -3243,7 +3268,14 @@ impl Run {
                             label.push(&format!(" ({mark})"), &[]);
                         }
                         // A struck entry is struck all through.
-                        let mut line = Para::default();
+                        let mut line = Para {
+                            item: Some(prose::Item {
+                                list: list.clone(),
+                                mark: e.mark.clone(),
+                                struck: e.struck,
+                            }),
+                            ..Para::default()
+                        };
                         for span in label.runs {
                             let mut style = span.style.clone();
                             if e.struck {

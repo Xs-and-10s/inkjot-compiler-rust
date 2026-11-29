@@ -44,16 +44,24 @@ pub(super) struct Paused {
 /// that has to make something up.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ask {
-    /// `name input`, `choose input`, `accuse`.
+    /// `name input`, `text input`, `choose input`, `ballot`, `note` or
+    /// `accuse` (`docs/engine.md`, Asks).
     pub kind: String,
     /// What the Linker is asked, as the story words it.
     pub prompt: String,
-    /// What may be chosen: the `from:` kind's things, or the suspects.
+    /// What may be chosen, as ids: the `from:` kind's things or list's
+    /// entries, the suspects, or (a note) whom.
     pub options: Vec<String>,
-    /// For the jury: the methods.
+    /// Each option's name as the reader knows it, in the same order.
+    pub labels: Vec<String>,
+    /// The jury's methods, or (a note) what.
     pub methods: Vec<String>,
+    /// Each method's name as the reader knows it, in the same order.
+    pub method_labels: Vec<String>,
     /// For a `choose input`: how many to choose.
     pub length: Option<usize>,
+    /// For a `name input` or `text input`: the most characters it takes.
+    pub max: Option<usize>,
     /// For the jury: has the Linker being served voted?
     pub voted: bool,
 }
@@ -117,12 +125,23 @@ impl Run {
             } else {
                 self.ballots.contains_key(&self.pov)
             };
+            let labels = options
+                .iter()
+                .map(|o| self.known_option(&args, o))
+                .collect::<R<_>>()?;
+            let method_labels = methods
+                .iter()
+                .map(|m| self.known_label(m))
+                .collect::<R<_>>()?;
             out.push(Ask {
                 kind,
                 prompt,
                 options,
+                labels,
                 methods,
+                method_labels,
                 length: f(&args, "length").as_u64().map(|n| n as usize),
+                max: f(&args, "max").as_u64().map(|n| n as usize),
                 voted,
             });
         }
@@ -169,13 +188,13 @@ impl Run {
                 let who: Vec<String> = self
                     .of_kind(f(input, "who"))
                     .iter()
-                    .map(|w| self.label(w))
-                    .collect();
+                    .map(|w| self.known_label(w))
+                    .collect::<R<_>>()?;
                 let what: Vec<String> = self
                     .of_kind(f(input, "what"))
                     .iter()
-                    .map(|w| self.label(w))
-                    .collect();
+                    .map(|w| self.known_label(w))
+                    .collect::<R<_>>()?;
                 format!(
                     "(Write a note: one of {} {verb} one of {}.)",
                     or_list(&who),
@@ -189,8 +208,8 @@ impl Run {
                 let options: Vec<String> = self
                     .options(&args)?
                     .iter()
-                    .map(|o| self.option_label(&args, o))
-                    .collect();
+                    .map(|o| self.known_option(&args, o))
+                    .collect::<R<_>>()?;
                 let mine = if self.vals.contains_key(&format!("ballot.vote.{}", self.pov)) {
                     " Your vote is cast."
                 } else {
@@ -212,8 +231,8 @@ impl Run {
                 let who: Vec<String> = self
                     .suspects(&args)?
                     .iter()
-                    .map(|s| self.label(s))
-                    .collect();
+                    .map(|s| self.known_label(s))
+                    .collect::<R<_>>()?;
                 let how = self.methods(&args)?;
                 let mine = if self.ballots.contains_key(&self.pov) {
                     " Your ballot is cast."
@@ -530,6 +549,29 @@ impl Run {
     }
 
     /// The text a ballot shows for one of its options: the list's label.
+    /// A name as the reader may see it: a bar while it is redacted.
+    fn known_label(&mut self, id: &str) -> R<String> {
+        Ok(if self.is_redacted(id)? {
+            super::prose::BAR
+                .to_string()
+                .repeat(self.label(id).chars().count())
+        } else {
+            self.label(id)
+        })
+    }
+
+    /// An option as the reader may see it: its list entry's text, or its
+    /// name; a bar while that is redacted.
+    fn known_option(&mut self, args: &Value, option: &str) -> R<String> {
+        Ok(if self.is_redacted(option)? {
+            super::prose::BAR
+                .to_string()
+                .repeat(self.option_label(args, option).chars().count())
+        } else {
+            self.option_label(args, option)
+        })
+    }
+
     fn option_label(&self, args: &Value, option: &str) -> String {
         let list = f(args, "from").as_str().unwrap_or("");
         self.lists

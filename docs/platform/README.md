@@ -17,6 +17,7 @@ take back, in the order to read them.
 | [`engine-calls.md`](engine-calls.md) | **What the platform asks of an engine**, counted and timed; the Rust API it wants; the bridge recommendation |
 | [`ir3-requests.md`](ir3-requests.md) | **Five requests for IR 3**, and one rule (ignore unknown fields), with the shapes the fixture already uses |
 | [`compiler-followups.md`](compiler-followups.md) | Ten smaller issues found on the way, each with its workaround |
+| [`handoff-2.md`](handoff-2.md) | 28 Nov: the platform on v0.6.1, seven requests and questions, and the compiler's answers (v0.6.2) |
 
 ## The decisions that need the compiler's answer
 

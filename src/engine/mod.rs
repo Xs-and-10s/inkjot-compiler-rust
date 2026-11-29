@@ -47,7 +47,9 @@ use std::sync::Arc;
 
 use crate::json::{self, Value};
 use crate::run::{Ask, Run, Story};
-pub use crate::run::{Edge, Node, Para, Pause, Quote, Span, StoryMap, Told, ToldKind, BAR};
+pub use crate::run::{
+    Edge, Item, Node, Para, Pause, Quote, Span, Speech, StoryMap, Told, ToldKind, BAR,
+};
 
 /// The engine's version. Logs recorded under one version replay the same
 /// way under it; the platform records it with every reading.
@@ -480,6 +482,9 @@ pub struct View {
     pub nib: String,
     /// Its tags: `finale`, `epilogue`, `act`.
     pub tags: Vec<String>,
+    /// Its `title: "…"`, if the passage has one: for a heading over the
+    /// Nib, or a path of the reading.
+    pub title: Option<String>,
     /// Who the Linker is looking through.
     pub pov: String,
     /// The clock's stop.
@@ -827,6 +832,7 @@ fn see(run: &mut Run) -> Result<View, String> {
     let over = links.is_empty() && asks.is_empty() && !run.waiting();
     Ok(View {
         tags: run.story().passage_tags(&nib).to_vec(),
+        title: run.story().passage_title(&nib).map(str::to_string),
         nib,
         pov: run.pov.clone(),
         now: run.now(),

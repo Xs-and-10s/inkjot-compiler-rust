@@ -144,9 +144,48 @@ fn cues_are_styled_as_the_config_says() {
         "MR. FENWICK (to the jury): Gentlemen."
     );
     assert_eq!(runs[0].text, "MR. FENWICK");
-    assert_eq!(runs[0].style, ["bold"]);
+    assert_eq!(runs[0].style, ["bold", "cue"]);
+    assert_eq!(runs[1].style, ["cue"]);
     assert_eq!(runs[2].text, "(to the jury)");
-    assert_eq!(runs[2].style, ["italic"]);
+    assert_eq!(runs[2].style, ["italic", "cue", "direction"]);
+    assert_eq!(runs[3].text, ": ");
+    assert_eq!(runs[3].style, ["cue"]);
+    // What is said is not part of the cue.
+    assert_eq!(runs[4].text, "Gentlemen.");
+    assert!(runs[4].style.is_empty());
+}
+
+/// A line of dialogue says who speaks it, by name as the reader knows it;
+/// a line that is not dialogue says nothing.
+#[test]
+fn a_line_of_dialogue_says_who_speaks() {
+    use inkjot::engine::Speech;
+    let src = story(
+        NAMED,
+        "@fenwick (to the jury) Gentlemen.
+@foreman Guilty.
+Silence.",
+    );
+    let state = start(&src);
+    let text = &state.view().text;
+    assert_eq!(
+        text[0].speech,
+        Some(Speech {
+            who: Some("fenwick".into()),
+            name: Some("Mr. Fenwick".into()),
+            direction: Some("to the jury".into()),
+        })
+    );
+    assert_eq!(
+        text[1].speech.as_ref().unwrap().who.as_deref(),
+        Some("foreman")
+    );
+    assert_eq!(
+        text[1].speech.as_ref().unwrap().name.as_deref(),
+        Some("The foreman")
+    );
+    assert_eq!(text[1].speech.as_ref().unwrap().direction, None);
+    assert_eq!(text[2].speech, None);
 }
 
 // ------------------------------------------------------------ effects when shown
@@ -472,4 +511,87 @@ proptest! {
         }
         prop_assert_eq!(view.last().unwrap().plain(), "The end.");
     }
+}
+
+// ------------------------------------------------------------ what a renderer needs (0.6.2)
+
+/// A list shown one entry a paragraph: each says it is an entry, of which
+/// list, with its mark and whether it is struck. The line before is not.
+#[test]
+fn a_list_keeps_its_shape() {
+    use inkjot::engine::Item;
+    let src = story(
+        "npc leo: \"Leo\"\nlist chores: \"the chores\"\n~ holds vacuum: \"the vacuum\", roomba: \"the Roomba\"\n~ holds leo as pending",
+        "[if yes; then strikethrough roomba on chores]\nThe chores:\n\n{list chores ~ one per line}",
+    );
+    let state = start(&src);
+    let text = &state.view().text;
+    assert_eq!(
+        plain(&state),
+        [
+            "The chores:",
+            "the vacuum",
+            "~~the Roomba~~",
+            "Leo (pending)"
+        ]
+    );
+    assert_eq!(text[0].item, None);
+    let item = |list: &str, mark: Option<&str>, struck| {
+        Some(Item {
+            list: list.into(),
+            mark: mark.map(str::to_string),
+            struck,
+        })
+    };
+    assert_eq!(text[1].item, item("chores", None, false));
+    assert_eq!(text[2].item, item("chores", None, true));
+    assert_eq!(text[3].item, item("chores", Some("pending"), false));
+}
+
+/// The view carries the shown passage's title, or none.
+#[test]
+fn the_view_has_the_nibs_title() {
+    let titled = story("", "title: \"The Room\"\n--\nA room.");
+    assert_eq!(start(&titled).view().title.as_deref(), Some("The Room"));
+    assert_eq!(start(&story("", "A room.")).view().title, None);
+}
+
+/// An ask says each option's name as the reader knows it, beside its id,
+/// and how long a typed answer may be.
+#[test]
+fn an_ask_labels_its_options() {
+    let src = story(
+        "npc leo: \"Leo\" ~ suspect\nnpc widow: \"Marge\" ~ suspect ~ shown as \"the Surviving Authority\"\nstate pick: none",
+        "{choose input for: pick, from: suspect, length: 1}\n{name input for: me.name, max: 12}",
+    );
+    let state = start(&src);
+    let asks = &state.view().asks;
+    let choose = asks.iter().find(|a| a.kind == "choose input").unwrap();
+    assert_eq!(choose.options, ["leo", "widow"]);
+    assert_eq!(choose.labels, ["Leo", "the Surviving Authority"]);
+    assert!(choose.methods.is_empty() && choose.method_labels.is_empty());
+    assert_eq!(choose.max, None);
+    let name = asks.iter().find(|a| a.kind == "name input").unwrap();
+    assert_eq!(name.max, Some(12));
+}
+
+/// A redacted speaker is not named anywhere in the view: not in the cue,
+/// not in `speech`.
+#[test]
+fn a_redacted_speaker_is_not_named() {
+    let src = story(
+        "state closed: no\nnpc organist: \"the Organist\" ~ redacted until closed",
+        "@organist (softly) Midnight.",
+    );
+    let state = start(&src);
+    let para = &state.view().text[0];
+    let speech = para.speech.as_ref().unwrap();
+    assert_eq!(
+        (speech.who.as_deref(), speech.name.as_deref()),
+        (None, None)
+    );
+    assert_eq!(speech.direction.as_deref(), Some("softly"));
+    assert!(!para.plain().contains("Organist"));
+    assert!(para.runs[0].style.contains(&"redacted"));
+    assert!(para.runs[0].style.contains(&"cue"));
 }
