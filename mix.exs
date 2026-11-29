@@ -7,7 +7,7 @@ defmodule Inkjot.MixProject do
   def project do
     [
       app: :inkjot,
-      version: "0.5.0",
+      version: "0.6.0",
       elixir: "~> 1.15",
       elixirc_paths: ["elixir/lib"],
       test_paths: ["elixir/test"],

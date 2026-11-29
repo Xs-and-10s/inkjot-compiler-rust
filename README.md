@@ -5,9 +5,9 @@ choice-based work: a story, a game, or something between. Inkjot keeps the
 standard Twee 3 container (`:: passage [tags]`) and defines its own language for
 what goes inside a passage.
 
-This compiler targets **Inkjot v0.6**, being built (see
-[`docs/status.md`](docs/status.md)). `inkjot migrate` rewrites a v0.5 source
-for it.
+This compiler is **Inkjot v0.6.0**, released 28 Nov 2026 (see
+[`docs/status.md`](docs/status.md) and [`CHANGELOG.md`](CHANGELOG.md)).
+`inkjot migrate` rewrites a v0.5 source for it.
 
 ## Status
 
@@ -89,8 +89,6 @@ bad usage.
   (`me.treat == hold`), so a misspelling there is not caught.
 - Member names after the first (`door.opn`) are not checked.
 - Free tags on declarations (`~ evidence`, `~ wide`) are accepted as written.
-- v0.6 features (the duel: `encounter`, `pattern`, `spell`; and `retell`) are
-  skipped and counted in one notice. They are not checked.
 - A bare `..` with an upper bound (`1..5`) is an error: write `..=` or `..<`.
 
 ## Building

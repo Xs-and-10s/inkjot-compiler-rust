@@ -43,6 +43,7 @@ here.
 | 21c | Time: `period`s and named clocks (`clock.phase`, ordered names, clocks in names, `once per hour`), `on … begins` / `ends`, `wait until`, `turn ends when` with `passed` and `spent`, Links timed in real time (`~ after 5m`, `Action::Wait`, `due_in`); Ex 7's night has its deadline | #47 |
 | 21d | Votes and seats: `~ for … where:`, `~ consensus`, `{ballot}`, the jury's `voters:` and `ties: draw`, seats in a ring, tables with named columns, lists of text, quantifiers, `first`/`last`/`possessive`, pronouns, settable `shown_as`, `{text input}`, `finale when:`. Ex 7 plays, but for its knowledge base | #48 |
 | 21e | The engine seats a table (`Start.seats`, `Action::As`, `view_of`); knowledge bases and `assert … in`, a store only. Ex 7 plays whole. Milestone 21 done | #49 |
+| 24b | v0.6.0: the version, IR 3 frozen, no stretch features left. Milestone 24 done | #57 |
 | 24a | The retelling: `retell:` lines kept as they happen, `{retold}` by turn, in chapters, with deaths folded; `State::retelling()` | #56 |
 | 23c | A party and several opponents: `~ by` commands, `~ one command each`, `lead`, `follows me` for the party, classes as archetypes, `~ type` and resistances, cooldowns, pattern phases, `heal`/`revive`. Ex 11 runs. Milestone 23 done | #55 |
 | 23b | Encounters generalized: `~ as` on encounters and moves, rounds fixed as they begin, `on round begins`, patterns by weight and each once, counters as tags and `answer`, `unleash`, `landed`. Ex 13 runs | #54 |
@@ -138,8 +139,14 @@ The plan agreed on 20 Nov 2026, after the platform's first slice:
      lands at once on the counters already up; `~ by carol` names its
      actor, else the world's. Ex 11's party is Ress, Ivo, Tam and Quill.
    - 24, **close v0.6**: `retell`, `define` step 2 if it still earns its
-     place, the IR frozen, release v0.6.0. **Then the platform**, with
-     v0.7 alongside.
+     place, the IR frozen, release v0.6.0. Decided 28 Nov 2026: `retell`
+     with its core and three options (`by turn`, chapters, folded deaths;
+     #56); `define` step 2 deferred to v0.7, with steps 1 and 3; v0.6.0
+     (#57). Done. **Then the platform**, with v0.7 alongside.
+   - The history was rewritten on 28 Nov 2026 to take Ex 4 (a chapter of
+     an unpublished novel) out of every commit; `main`'s files did not
+     change. GitHub Support is asked to clear the old pull request refs
+     and cached views.
    - To v0.7: engine timers for effect chains that wait on the clock;
      `define` steps 1 and 3; facets and `~ conflict`; Ex 10 and Ex 12;
      groups (below).
