@@ -24,6 +24,7 @@ defmodule Inkjot.Native do
   def actions(_state), do: err()
   def seed(_state), do: err()
   def ending(_state), do: err()
+  def retelling(_state), do: err()
   def act(_state, _action), do: err()
   def take_link(_state, _id), do: err()
   def forks(_state, _link, _from), do: err()

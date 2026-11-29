@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.1 (28 Nov 2026)
+
+The retelling through the NIF, for the platform. Additive: the IR, the
+engine's behaviour and `ENGINE_VERSION` are unchanged.
+
+- `Inkjot.Engine.retelling(state)` returns the reading told back as
+  `[%{kind: "chapter" | "paragraph" | "folded", text: "…"}]`, so a page can
+  set a chapter's heading apart from a paragraph. It runs on a normal
+  scheduler.
+- In Rust, `State::retelling_told()` returns the same as `Told { kind:
+  ToldKind, text }`; `State::retelling()` still returns the texts alone.
+
 ## 0.6.0 (28 Nov 2026)
 
 Inkjot v0.6. The compiler and interpreter cover it as thirteen example

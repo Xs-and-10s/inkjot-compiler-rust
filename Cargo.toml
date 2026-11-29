@@ -1,6 +1,6 @@
 [package]
 name = "inkjot"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
 description = "Compiler for Inkjot, the Twee 3 dialect behind Inklinks"
 license = "MIT OR Apache-2.0"

@@ -12,7 +12,7 @@
 //!   on a dirty CPU scheduler. A Link takes 0.2 to 0.6 ms on the examples,
 //!   too close to the 1 ms a normal scheduler may be held, and it grows
 //!   with a long game. The calls that only read a state (`view`, `events`,
-//!   `meta`, `actions`) take microseconds and run on normal schedulers.
+//!   `meta`, `actions`, `retelling`) take microseconds and run on normal schedulers.
 //! - A refusal is `{:error, {code, message, at}}`: `code` an atom
 //!   (`:not_offered`), `at` the index of the refused action in a replay,
 //!   else `nil`. A term of the wrong shape raises `ArgumentError`.
@@ -473,6 +473,28 @@ fn seed(state: StateRef) -> u64 {
 #[rustler::nif]
 fn ending(state: StateRef) -> Option<String> {
     state.0.ending().map(str::to_string)
+}
+
+/// The reading told back: `[%{kind: "chapter" | "paragraph" | "folded",
+/// text: "…"}]`, as the story's `[retell]` passage tells it. It reads only
+/// the lines kept so far, so it runs on a normal scheduler.
+#[rustler::nif]
+fn retelling<'a>(env: Env<'a>, state: StateRef) -> Term<'a> {
+    let told: Vec<Term<'a>> = state
+        .0
+        .retelling_told()
+        .iter()
+        .map(|t| {
+            atom_map(
+                env,
+                &[
+                    ("kind", t.kind.as_str().encode(env)),
+                    ("text", t.text.encode(env)),
+                ],
+            )
+        })
+        .collect();
+    told.encode(env)
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]

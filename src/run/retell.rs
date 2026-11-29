@@ -36,6 +36,35 @@
 use super::{f, Run, R};
 use crate::json::Value;
 
+/// One part of the retelling as it is told: a chapter's heading, a
+/// paragraph, or the line a death's undone stretch is folded into.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Told {
+    pub kind: ToldKind,
+    pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToldKind {
+    /// A room's name, on the first visit, under `chapters per room`.
+    Chapter,
+    /// What happened, a line or (`by turn`) a turn's lines.
+    Paragraph,
+    /// `fold deaths into "…"`: what stands for a stretch a death undid.
+    Folded,
+}
+
+impl ToldKind {
+    /// The name the platform sees: `chapter`, `paragraph`, `folded`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ToldKind::Chapter => "chapter",
+            ToldKind::Paragraph => "paragraph",
+            ToldKind::Folded => "folded",
+        }
+    }
+}
+
 /// One line of the retelling.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Retold {
@@ -83,18 +112,27 @@ impl Run {
 
     /// The retelling, as paragraphs: what `{retold}` shows.
     pub fn retelling(&self) -> Vec<String> {
+        self.retelling_told().into_iter().map(|t| t.text).collect()
+    }
+
+    /// The retelling, each part with its kind, so a page can set a
+    /// chapter's heading apart from a paragraph.
+    pub fn retelling_told(&self) -> Vec<Told> {
         let setting = self.retelling_setting();
         let by_turn = f(&setting, "by_turn") == &Value::Bool(true);
         let chapters = f(&setting, "chapters") == &Value::Bool(true);
         let fold = f(&setting, "fold").as_str().map(str::to_string);
-        let mut out: Vec<String> = Vec::new();
+        let mut out: Vec<Told> = Vec::new();
         let mut rooms: Vec<String> = Vec::new();
         // The paragraph being gathered, and the turn it is of.
         let mut para: Option<(u32, String)> = None;
         let mut folded = false;
-        let flush = |out: &mut Vec<String>, para: &mut Option<(u32, String)>| {
+        let flush = |out: &mut Vec<Told>, para: &mut Option<(u32, String)>| {
             if let Some((_, text)) = para.take() {
-                out.push(text);
+                out.push(Told {
+                    kind: ToldKind::Paragraph,
+                    text,
+                });
             }
         };
         for line in &self.retold {
@@ -111,13 +149,19 @@ impl Run {
             if chapters && !line.room.is_empty() && !rooms.contains(&line.room) {
                 flush(&mut out, &mut para);
                 rooms.push(line.room.clone());
-                out.push(heading(&self.label(&line.room)));
+                out.push(Told {
+                    kind: ToldKind::Chapter,
+                    text: heading(&self.label(&line.room)),
+                });
                 folded = false;
             }
             if line.undone == Some(true) {
                 if !folded {
                     flush(&mut out, &mut para);
-                    out.push(fold.clone().unwrap_or_default());
+                    out.push(Told {
+                        kind: ToldKind::Folded,
+                        text: fold.clone().unwrap_or_default(),
+                    });
                     folded = true;
                 }
                 continue;

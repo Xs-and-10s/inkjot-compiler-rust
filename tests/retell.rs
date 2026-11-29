@@ -166,3 +166,58 @@ fn a_way_to_retell_is_checked() {
         .iter()
         .any(|e| e.contains("`by chapter` is not a way to retell")));
 }
+
+/// Through the engine, as the platform asks for it: each part with its
+/// kind, so a page can set a chapter's heading apart; the same text as
+/// `retelling()`; and a rewind's lines left out.
+#[test]
+fn the_engine_tells_each_part_with_its_kind() {
+    use inkjot::engine::{Inklink, Start, State, ToldKind};
+    let ir = inkjot::build(CELLAR).unwrap();
+    let inklink = Inklink::load(&ir.to_string()).unwrap();
+    let take = |state: &State, label: &str| -> State {
+        let id = state
+            .view()
+            .links
+            .iter()
+            .find(|l| l.label.plain() == label)
+            .unwrap_or_else(|| panic!("no `{label}`"))
+            .id
+            .clone();
+        state.take_link(&id).unwrap()
+    };
+    let mut state = inklink.start(1, &Start::default()).unwrap();
+    assert!(state.retelling_told().is_empty());
+    for label in [
+        "Light a candle",
+        "Sing",
+        "Go down",
+        "Touch the wire",
+        "Cut the wire",
+    ] {
+        state = take(&state, label);
+    }
+    let told = state.retelling_told();
+    let kinds: Vec<ToldKind> = told.iter().map(|t| t.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            ToldKind::Chapter,
+            ToldKind::Paragraph,
+            ToldKind::Chapter,
+            ToldKind::Folded,
+            ToldKind::Paragraph,
+        ]
+    );
+    let texts: Vec<String> = told.into_iter().map(|t| t.text).collect();
+    assert_eq!(texts, state.retelling());
+    assert_eq!(
+        [ToldKind::Chapter, ToldKind::Paragraph, ToldKind::Folded].map(ToldKind::as_str),
+        ["chapter", "paragraph", "folded"]
+    );
+    // A replay tells it the same way.
+    let again = inklink
+        .replay(1, &Start::default(), state.actions(), None)
+        .unwrap();
+    assert_eq!(again.retelling_told(), state.retelling_told());
+}

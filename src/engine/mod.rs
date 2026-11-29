@@ -47,7 +47,7 @@ use std::sync::Arc;
 
 use crate::json::{self, Value};
 use crate::run::{Ask, Run, Story};
-pub use crate::run::{Edge, Node, Para, Pause, Quote, Span, StoryMap, BAR};
+pub use crate::run::{Edge, Node, Para, Pause, Quote, Span, StoryMap, Told, ToldKind, BAR};
 
 /// The engine's version. Logs recorded under one version replay the same
 /// way under it; the platform records it with every reading.
@@ -568,6 +568,12 @@ impl State {
     /// ending, or to share.
     pub fn retelling(&self) -> Vec<String> {
         self.run.retelling()
+    }
+
+    /// The same retelling, each part with its kind (`chapter`,
+    /// `paragraph`, `folded`), so a page can set headings apart.
+    pub fn retelling_told(&self) -> Vec<Told> {
+        self.run.retelling_told()
     }
 
     /// The log: every action taken since the start, in order.

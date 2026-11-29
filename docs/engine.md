@@ -54,6 +54,7 @@ assert_eq!(again.view(), state.view());
 | `state.events()` | `&[Event]` | What the action that made this state caused (below). |
 | `state.ending()` | `Option<&str>` | The last finale this reading reached. |
 | `state.retelling()` | `Vec<String>` | The reading told back, a paragraph each, as the story's `[retell]` passage says (`run.md`, The retelling). |
+| `state.retelling_told()` | `Vec<Told>` | The same, each part with its kind (`ToldKind::Chapter`, `Paragraph`, `Folded`), so a page can set headings apart. |
 | `state.actions()`, `state.seed()`, `state.started()` | the log | What to persist. |
 | `state.forks(link, from)` | `Vec<Link>` | The forks behind one offered Link, in the order written. `from`: the passage asked from, when it is a later one (pass the earlier visit's state). Never part of the view |
 | `state.any_forks(from)` | `bool` | Whether any fork may be taken here: flow D's "Noted" or Inquest mode |
@@ -248,7 +249,7 @@ itself stays dependency-free: Rustler is only in `inkjot_nif`.
 
 ```elixir
 # The platform's mix.exs
-{:inkjot, github: "Xs-and-10s/inkjot-compiler-rust", branch: "main"}  # or a tag, once there is one
+{:inkjot, github: "Xs-and-10s/inkjot-compiler-rust", tag: "v0.6.1"}
 ```
 
 It needs Elixir 1.15 or later and a Rust toolchain (1.91 or later) where it
@@ -277,6 +278,7 @@ is compiled: Rustler builds the crate in release mode with `mix compile`.
 | `view(state)` | a map with atom keys | normal |
 | `events(state)` | a list of maps with string keys, as the platform's log stores them | normal |
 | `actions(state)`, `seed(state)`, `ending(state)` | the log | normal |
+| `retelling(state)` | `[%{kind: "chapter" \| "paragraph" \| "folded", text}]` | normal |
 | `take_link(state, id)`, `act(state, action)` | `{:ok, state}` | dirty CPU |
 | `forks(state, link, from \\ nil)` | `{:ok, [%{id, label, runs}]}` | normal |
 | `any_forks(state, from \\ nil)` | `{:ok, boolean}` | normal |

@@ -215,7 +215,10 @@ fn every_phrase_is_typed() {
     for name in NAMES {
         let ir = ir(name);
         walk(&ir, &mut |v| {
-            let other = v.get("other").and_then(Value::as_arr).map_or(0, |o| o.len());
+            let other = v
+                .get("other")
+                .and_then(Value::as_arr)
+                .map_or(0, |o| o.len());
             assert_eq!(other, 0, "{name}: something was left untyped in {v}");
             assert!(
                 v.get("stretch").is_none(),

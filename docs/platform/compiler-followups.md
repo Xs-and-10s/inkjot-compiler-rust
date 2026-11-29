@@ -269,7 +269,9 @@ The compiler's side is in the draft (milestone 21a). The platform's:
 - `State::retelling()` (and a story's `{retold}` insert) is the reading
   told back: a paragraph each, with room headings and folded deaths if the
   Inker asked. A page after the ending is the natural home for it, and it
-  is good to share.
+  is good to share. Through the NIF (0.6.1): `Inkjot.Engine.retelling(state)`
+  returns `[%{kind: "chapter" | "paragraph" | "folded", text}]`, so a
+  chapter's heading can be set apart.
 - The `[retell]` passage's other options (`past tense`, `third person`,
   `merge walk`, `skip examine when nothing learned`) are for lines the
   platform writes, for acts the Inker gave no `retell:`. The IR carries

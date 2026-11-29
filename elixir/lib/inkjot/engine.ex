@@ -174,6 +174,17 @@ defmodule Inkjot.Engine do
   @spec ending(state()) :: String.t() | nil
   defdelegate ending(state), to: Native
 
+  @doc """
+  The reading told back, as the story's `[retell]` passage says: the
+  Inker's `retell:` lines so far, a paragraph each (or a turn's lines
+  together, `by turn`), a `chapter` heading on each room's first visit
+  (`chapters per room`), and a `folded` line where a death undid a stretch
+  (`fold deaths into "…"`). Lines a rewind took back are left out. For a
+  page after the ending, or to share. `[]` when the story keeps none.
+  """
+  @spec retelling(state()) :: [%{kind: String.t(), text: String.t()}]
+  defdelegate retelling(state), to: Native
+
   @doc "Take an offered Link."
   @spec take_link(state(), String.t()) :: {:ok, state()} | refused()
   defdelegate take_link(state, id), to: Native

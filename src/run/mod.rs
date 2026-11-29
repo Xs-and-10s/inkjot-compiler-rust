@@ -38,6 +38,7 @@ use crate::period::{Calendar, Each, Period};
 pub use inputs::Ask;
 pub use map::{Edge, Node, StoryMap};
 pub use prose::{Para, Pause, Quote, Span, BAR};
+pub use retell::{Told, ToldKind};
 pub use value::V;
 
 /// An interpreter result. The error says what went wrong in plain words.
