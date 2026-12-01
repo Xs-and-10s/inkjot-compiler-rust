@@ -39,6 +39,7 @@ mod atoms {
         nib,
         pov,
         hints,
+        settings,
     }
 }
 
@@ -318,7 +319,25 @@ fn decode_start(t: Term) -> NifResult<Start> {
     if let Some(seats) = get(atoms::seats()) {
         start.seats = seats.decode()?;
     }
+    // `%{moderator: "storyteller"}`: names as atoms or strings, values as
+    // strings or atoms.
+    if let Some(settings) = get(atoms::settings()) {
+        for (k, v) in
+            rustler::types::map::MapIterator::new(settings).ok_or(rustler::Error::BadArg)?
+        {
+            start.settings.insert(name_of(k)?, name_of(v)?);
+        }
+    }
     Ok(start)
+}
+
+/// A name given as a string or an atom.
+fn name_of(t: Term) -> NifResult<String> {
+    if t.is_atom() {
+        t.atom_to_string()
+    } else {
+        t.decode()
+    }
 }
 
 /// `{:take_link, id}`, `{:answer, [words]}`, `{:answer, ask, [words]}`,
@@ -429,6 +448,25 @@ fn meta<'a>(env: Env<'a>, inklink: InklinkRef) -> Term<'a> {
             ("engine", m.engine.encode(env)),
             ("inquests", m.inquests.encode(env)),
             ("cohort", m.cohort.encode(env)),
+            (
+                "settings",
+                m.settings
+                    .iter()
+                    .map(|s| {
+                        atom_map(
+                            env,
+                            &[
+                                ("name", s.name.encode(env)),
+                                ("options", s.options.encode(env)),
+                                ("labels", s.labels.encode(env)),
+                                ("default", s.default.encode(env)),
+                                ("needs_platform", s.needs_platform.encode(env)),
+                            ],
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .encode(env),
+            ),
         ],
     )
 }

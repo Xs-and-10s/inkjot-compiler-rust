@@ -36,6 +36,7 @@ fn starts() -> Vec<(usize, Start)> {
         pov: pov.map(str::to_string),
         hints: true,
         seats: Vec::new(),
+        ..Start::default()
     };
     vec![
         (0, at(Some("cast"), None)),

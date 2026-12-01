@@ -1179,6 +1179,32 @@ impl Checker {
                     }
                 }
             }
+            // `state moderator: engine ~ of moderators ~ chosen before start
+            // ~ needs platform for monkeypaw`: a lobby asks it, from the
+            // `~ of` list's entries.
+            "state" => {
+                let chosen = s.clauses[1..]
+                    .iter()
+                    .any(|c| c.text == "chosen before start");
+                let of = s.clauses[1..].iter().any(|c| c.text.starts_with("of "));
+                for c in &s.clauses[1..] {
+                    if c.text == "chosen before start" && !of {
+                        self.err(
+                            c.line,
+                            c.col,
+                            "a value chosen before the start says what it may be: `~ of moderators`".to_string(),
+                        );
+                    }
+                    if c.text.starts_with("needs platform for ") && !chosen {
+                        self.err(
+                            c.line,
+                            c.col,
+                            "`needs platform for` names options of a value `~ chosen before start`"
+                                .to_string(),
+                        );
+                    }
+                }
+            }
             // `deck roles ~ card mafia: members ~ card townsfolk: rest`.
             "deck" => {
                 for c in &s.clauses[1..] {

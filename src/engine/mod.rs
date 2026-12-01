@@ -176,6 +176,27 @@ pub struct Meta {
     /// `cohort: 5..=12`: how many may sit in a cohort, the most `None` for
     /// no limit. `None` for an Inklink with no `cohort:`.
     pub cohort: Option<(u32, Option<u32>)>,
+    /// The values chosen in the lobby, before a reading starts (`state
+    /// moderator: engine ~ of moderators ~ chosen before start`), in source
+    /// order. `Start::settings` sets them.
+    pub settings: Vec<Setting>,
+}
+
+/// A value chosen before a reading starts, for a lobby to ask.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Setting {
+    /// The value's name: `moderator`.
+    pub name: String,
+    /// What may be chosen, as ids: the `~ of` list's entries or kind's
+    /// things.
+    pub options: Vec<String>,
+    /// Their names as a reader sees them, in the same order.
+    pub labels: Vec<String>,
+    /// What it is unless chosen: its declared value.
+    pub default: String,
+    /// Options the platform must provide for (`~ needs platform for
+    /// monkeypaw`): a lobby that cannot hides them.
+    pub needs_platform: Vec<String>,
 }
 
 /// A loaded IR. Cheap to clone: every state shares one.
@@ -222,6 +243,7 @@ impl Inklink {
                 engine: ENGINE_VERSION,
                 inquests: inquests(ir).filter(|_| story.has_forks()),
                 cohort: story.cohort_range(),
+                settings: settings(ir),
             };
             Ok(Inklink {
                 story: Arc::new(story),
@@ -253,6 +275,7 @@ impl Inklink {
             if !start.hints {
                 run.turn_off_hints();
             }
+            self.settle(&mut run, start)?;
             if let Some(pov) = &start.pov {
                 let seat = self
                     .story
@@ -290,6 +313,66 @@ impl Inklink {
                 views: BTreeMap::new(),
             })
         })
+    }
+
+    /// Apply the lobby's settings, then check who is played: a character
+    /// with a `~ when` only when it holds (Ex 7's Storyteller, when a
+    /// Storyteller tells it), and one `~ needed` whenever it holds.
+    fn settle(&self, run: &mut Run, start: &Start) -> Result<(), Refused> {
+        for (name, value) in &start.settings {
+            let Some(setting) = self.meta.settings.iter().find(|s| s.name == *name) else {
+                return Err(refused(
+                    RefusedKind::StoryError,
+                    format!("`{name}` is not chosen before the start"),
+                ));
+            };
+            if !setting.options.contains(value) {
+                return Err(refused(
+                    RefusedKind::StoryError,
+                    format!(
+                        "`{value}` is not one of `{name}`'s: {}",
+                        setting.options.join(", ")
+                    ),
+                ));
+            }
+            run.choose_setting(name, value);
+        }
+        let played: Vec<String> = if start.seats.is_empty() {
+            start.pov.iter().cloned().collect()
+        } else {
+            start.seats.clone()
+        };
+        let holds = |run: &mut Run, who: &str| -> Result<Option<bool>, Refused> {
+            let when = self.story.field(who, "when").clone();
+            if when == Value::Null {
+                return Ok(None);
+            }
+            run.eval(&when)
+                .map(|v| Some(v.truthy()))
+                .map_err(|why| refused(RefusedKind::StoryError, why))
+        };
+        for who in &played {
+            if holds(run, who)? == Some(false) {
+                return Err(refused(
+                    RefusedKind::StoryError,
+                    format!("`{who}` may not be played in this reading: its `when` does not hold"),
+                ));
+            }
+        }
+        if !start.seats.is_empty() {
+            for who in &self.meta.selectable {
+                if self.story.has_tag(who, "needed")
+                    && holds(run, who)? == Some(true)
+                    && !played.contains(who)
+                {
+                    return Err(refused(
+                        RefusedKind::StoryError,
+                        format!("this reading needs someone to play `{who}`"),
+                    ));
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Seat a cohort: each seat must be someone a Linker may play, and the
@@ -405,6 +488,67 @@ fn inquests(ir: &Value) -> Option<u32> {
         .map(|n| n as u32)
 }
 
+/// The config's `~ chosen before start` values, with their options.
+fn settings(ir: &Value) -> Vec<Setting> {
+    let config = ir.get("config").and_then(Value::as_arr).unwrap_or(&[]);
+    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(str::to_string);
+    let mut out = Vec::new();
+    for d in config {
+        if d.get("chosen_before_start") != Some(&Value::Bool(true)) {
+            continue;
+        }
+        let of = text(d, "of").unwrap_or_default();
+        let mut options = Vec::new();
+        let mut labels = Vec::new();
+        // A list's entries; else the things declared of that kind.
+        let list = config.iter().find(|l| {
+            text(l, "declare").as_deref() == Some("list") && text(l, "id") == Some(of.clone())
+        });
+        match list {
+            Some(l) => {
+                for e in l.get("holds").and_then(Value::as_arr).unwrap_or(&[]) {
+                    let id = text(e, "id").or_else(|| e.as_str().map(str::to_string));
+                    if let Some(id) = id {
+                        labels.push(text(e, "label").unwrap_or_else(|| id.clone()));
+                        options.push(id);
+                    }
+                }
+            }
+            None => {
+                for t in config {
+                    let tagged = t
+                        .get("tags")
+                        .and_then(Value::as_arr)
+                        .is_some_and(|tags| tags.iter().any(|g| g.as_str() == Some(&of)));
+                    if text(t, "declare").as_deref() == Some(&of) || tagged {
+                        if let Some(id) = text(t, "id") {
+                            labels.push(text(t, "label").unwrap_or_else(|| id.clone()));
+                            options.push(id);
+                        }
+                    }
+                }
+            }
+        }
+        out.push(Setting {
+            name: text(d, "id").unwrap_or_default(),
+            options,
+            labels,
+            default: text(d, "value").unwrap_or_default(),
+            needs_platform: d
+                .get("needs_platform")
+                .and_then(Value::as_arr)
+                .map(|ids| {
+                    ids.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default(),
+        });
+    }
+    out
+}
+
 fn config_tags(ir: &Value) -> Vec<String> {
     let tags = ir
         .get("config")
@@ -437,6 +581,9 @@ pub struct Start {
     /// A table: one entry per Linker, the character each plays (`guest`
     /// for a character `~ one per linker`). Empty: one Linker, solo.
     pub seats: Vec<String>,
+    /// Values chosen in the lobby (`Meta::settings`), by name: the rest are
+    /// as declared.
+    pub settings: BTreeMap<String, String>,
 }
 
 impl Default for Start {
@@ -446,6 +593,7 @@ impl Default for Start {
             pov: None,
             hints: true,
             seats: Vec::new(),
+            settings: BTreeMap::new(),
         }
     }
 }

@@ -531,7 +531,7 @@ impl Story {
         self.decls.get(id).map(|d| d.kind.as_str())
     }
 
-    fn field(&self, id: &str, key: &str) -> &Value {
+    pub fn field(&self, id: &str, key: &str) -> &Value {
         self.decls
             .get(id)
             .map_or(&Value::Null, |d| f(&d.fields, key))
@@ -548,7 +548,7 @@ impl Story {
         ids
     }
 
-    fn has_tag(&self, id: &str, tag: &str) -> bool {
+    pub fn has_tag(&self, id: &str, tag: &str) -> bool {
         strs(self.field(id, "tags")).iter().any(|t| t == tag)
     }
 
@@ -1224,6 +1224,12 @@ impl Run {
     // ------------------------------------------------------------ playing
 
     /// Begin at `passage`, or at the story's start, looking through `who`.
+    /// Set a value before the reading starts: a lobby's choice (`state
+    /// moderator: engine ~ chosen before start`).
+    pub fn choose_setting(&mut self, name: &str, value: &str) {
+        self.vals.insert(name.to_string(), V::Id(value.to_string()));
+    }
+
     pub fn start(&mut self, passage: Option<&str>, who: Option<&str>) -> R<()> {
         self.begin_action();
         if let Some(who) = who {

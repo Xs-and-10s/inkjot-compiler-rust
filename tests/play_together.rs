@@ -42,15 +42,41 @@ fn words(w: &[&str]) -> Vec<String> {
 
 // ------------------------------------------------------------ two asks
 
-/// Ex 7's gathering asks a name and how the game is told. Each ask has an
-/// id to answer it by; an answer marks it answered with its value; and an
-/// answer without an id goes to the first not yet answered.
+const GATHERING: &str = r#":: StoryTitle
+Gathering
+
+:: StoryData
+{"ifid": "x", "format": "Inkjot", "format-version": "0.6.0", "start": "gathering"}
+
+:: Inklink [config]
+kind: game
+mode: cohort
+cohort: 2..=4
+character guest: "a guest" ~ selectable ~ custom ~ one per linker
+list drinks: "what to drink" ~ holds tea: "tea", gin: "gin"
+state drink: tea ~ of drinks
+
+:: gathering
+{name input for: me.name, max: 24}
+
+{choose input for: drink, from: drinks, length: 1}
+> [[Sit down->sat]] ~ for cohort
+
+:: sat
+{me.name} has {drink}.
+"#;
+
+/// A Nib that asks a name and a drink: each ask has an id to answer it by;
+/// an answer marks it answered with its value; and an answer without an id
+/// goes to the first not yet answered (it once went to the first, so the
+/// drink took the name).
 #[test]
 fn a_nib_with_two_asks_answers_each() {
-    let s = ex7().start(1, &seats(&["guest"; 5])).unwrap();
+    let inklink = load(GATHERING);
+    let s = inklink.start(1, &seats(&["guest"; 2])).unwrap();
     let asks = &s.view_of("guest_1").unwrap().asks;
     let ids: Vec<&str> = asks.iter().map(|a| a.id.as_str()).collect();
-    assert_eq!(ids, ["me.name", "moderator"]);
+    assert_eq!(ids, ["me.name", "drink"]);
     assert!(asks.iter().all(|a| !a.answered && a.value.is_none()));
 
     // The name, then (no id) the next one not yet answered.
@@ -58,15 +84,14 @@ fn a_nib_with_two_asks_answers_each() {
         .act_as("guest_1", &Action::Answer(words(&["Ann"])))
         .unwrap();
     let s = s
-        .act_as("guest_1", &Action::Answer(words(&["engine"])))
+        .act_as("guest_1", &Action::Answer(words(&["gin"])))
         .unwrap();
     let asks = &s.view_of("guest_1").unwrap().asks;
     assert!(asks.iter().all(|a| a.answered));
     assert_eq!(asks[0].value, Some(words(&["Ann"])));
-    assert_eq!(asks[1].value, Some(words(&["engine"])));
-    assert_eq!(s.view_of("guest_1").unwrap().pov, "guest_1");
+    assert_eq!(asks[1].value, Some(words(&["gin"])));
 
-    // A changed name, by id; the other seats have answered nothing.
+    // A changed name, by id; the other seat has answered nothing.
     let s = s
         .act_as(
             "guest_1",
@@ -99,11 +124,71 @@ fn a_nib_with_two_asks_answers_each() {
         .unwrap_err();
     assert_eq!(none.kind, RefusedKind::NotAsking);
 
+    let s = take(&s, "guest_1", "Sit down");
+    let text = s.view_of("guest_1").unwrap().text[0].plain();
+    assert_eq!(text, "Anna has gin.");
+
     // The log replays.
-    let again = ex7()
-        .replay(1, &seats(&["guest"; 5]), s.actions(), None)
+    let again = inklink
+        .replay(1, &seats(&["guest"; 2]), s.actions(), None)
         .unwrap();
     assert_eq!(again.view_of("guest_1"), s.view_of("guest_1"));
+}
+
+// ------------------------------------------------------------ the lobby's settings
+
+/// Ex 7's moderator is chosen in the lobby: `meta.settings` lists it, with
+/// what the platform must provide; `Start::settings` sets it; a Storyteller
+/// may sit only when a Storyteller tells it, and must when one does.
+#[test]
+fn how_the_game_is_told_is_chosen_before_the_start() {
+    use std::collections::BTreeMap;
+    let inklink = ex7();
+    let setting = &inklink.meta().settings[0];
+    assert_eq!(setting.name, "moderator");
+    assert_eq!(setting.options, ["engine", "monkeypaw", "storyteller"]);
+    assert_eq!(setting.labels[2], "a Storyteller at the table");
+    assert_eq!(setting.default, "engine");
+    assert_eq!(setting.needs_platform, ["monkeypaw"]);
+
+    let told_by = |who: &str| BTreeMap::from([("moderator".to_string(), who.to_string())]);
+    let mut with_storyteller = seats(&["storyteller", "guest", "guest", "guest", "guest", "guest"]);
+
+    // No Storyteller unless one tells it.
+    let refused = inklink.start(1, &with_storyteller).unwrap_err();
+    assert!(
+        refused.message.contains("`storyteller` may not be played"),
+        "{}",
+        refused.message
+    );
+
+    // Told by a Storyteller: seated, and the gathering asks only names.
+    with_storyteller.settings = told_by("storyteller");
+    let s = inklink.start(1, &with_storyteller).unwrap();
+    let asks = &s.view_of("guest_1").unwrap().asks;
+    assert_eq!(
+        asks.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(),
+        ["me.name"]
+    );
+
+    // Told by a Storyteller, with nobody to be one.
+    let mut no_one = seats(&["guest"; 5]);
+    no_one.settings = told_by("storyteller");
+    let refused = inklink.start(1, &no_one).unwrap_err();
+    assert!(
+        refused
+            .message
+            .contains("needs someone to play `storyteller`"),
+        "{}",
+        refused.message
+    );
+
+    // Not a setting, or not one of its options.
+    let mut odd = seats(&["guest"; 5]);
+    odd.settings = told_by("a parrot");
+    assert!(inklink.start(1, &odd).is_err());
+    odd.settings = BTreeMap::from([("weather".to_string(), "rain".to_string())]);
+    assert!(inklink.start(1, &odd).is_err());
 }
 
 // ------------------------------------------------------------ votes
@@ -314,5 +399,29 @@ fn a_cohorts_events_are_the_actors() {
         data.get("passed").and_then(|v| v.as_arr()).map(<[_]>::len),
         Some(0),
         "{data}"
+    );
+}
+
+/// A value chosen before the start says what it may be; only such a value
+/// has options the platform must provide for.
+#[test]
+fn a_setting_is_checked() {
+    let errors = |config: &str| -> Vec<String> {
+        let src = GATHERING.replace("state drink: tea ~ of drinks", config);
+        inkjot::check(&src)
+            .diags
+            .into_iter()
+            .filter(|d| d.severity == inkjot::Severity::Error)
+            .map(|d| d.msg)
+            .collect()
+    };
+    assert!(
+        errors("state drink: tea ~ of drinks ~ chosen before start ~ needs platform for gin")
+            .is_empty()
+    );
+    assert!(errors("state drink: tea ~ chosen before start")[0].contains("says what it may be"));
+    assert!(
+        errors("state drink: tea ~ of drinks ~ needs platform for gin")[0]
+            .contains("chosen before start")
     );
 }
