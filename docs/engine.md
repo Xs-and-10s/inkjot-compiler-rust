@@ -17,7 +17,7 @@ property test in `tests/engine.rs`.
 Every state also carries the **events** the action that made it caused,
 for the platform's log (below).
 
-It plays solo readings and tables (`Start.seats`, `Action::As`; A table,
+It plays solo readings and cohorts (`Start.seats`, `Action::As`; A cohort,
 below), and Inquests' forks (`forks`, `take_fork`). What it does not do yet
 is at the end.
 
@@ -44,10 +44,11 @@ assert_eq!(again.view(), state.view());
 | `inklink.start(seed, &start)` | `State` | `Start { nib, pov, hints }`; the default is the story's own start and pov, hints on. |
 | `state.view()` | `&View` | Worked out once, when the state was made. |
 | `state.take_link(id)` | `State` | Only a Link in `view.links`. |
-| `state.answer(words)` | `State` | Only while `view.asks` has an input that is not the jury. |
+| `state.answer(words)` | `State` | Only while `view.asks` has an input that is not the jury: the first not yet answered. |
+| `state.answer_to(ask, words)` | `State` | The input whose `id` is `ask`: one of several, or one answered before (a name changed). |
 | `state.wait(ms)` | `State` | Real time passes: each Link timed `~ after 5m` whose time has come is taken by itself. |
 | `state.act(&action)` | `State` | Any `Action`; the four above are shorthands. |
-| `state.act_as(seat, &action)` | `State` | At a table: `Action::As`. |
+| `state.act_as(seat, &action)` | `State` | In a cohort: `Action::As`. |
 | `state.seats()` | `&[String]` | The seats, in the order they joined (`guest_1`, …); empty alone. |
 | `state.view_of(seat)` | `Option<&View>` | What the Linker in that seat sees. |
 | `inklink.replay(seed, &start, &actions, upto)` | `State` | The state after the first `upto` actions, or all. A refused action has its index in `Refused.at`. |
@@ -73,16 +74,19 @@ one indexed story.
 `povs` (the `pov:` setting, default first), `selectable` (characters marked
 `~ selectable`, for a lobby), `tags` (the Inker's), `engine`, `inquests` (the
 `inquests` resource when the Inklink declares it and hides a fork; else
-none), `cohort` (`cohort: 5..=12` as `(5, Some(12))`: how many a table
-seats; else none).
+none), `cohort` (`cohort: 5..=12` as `(5, Some(12))`: how many a cohort
+seats; else none). `selectable` lists a kind `~ one per linker` (`guest`),
+not the seats made of it (`guest_1` …); `one_per_linker` names those kinds.
 
 **`Start`**: `nib` (a Nib to start at), `pov` (a character from `povs` or
 `selectable`), `hints` (offer hints; a Linker may turn them off), `seats`
-(a table: the character each Linker plays, `guest` for a character `~ one
+(a cohort: the character each Linker plays, `guest` for a character `~ one
 per linker`; empty for one Linker).
 
-**`Action`**: `TakeLink(id)`, `Answer(words)`, `Vote { who, how, proof }`,
-`TakeFork { fork, from }`, `Wait(ms)`, `As { seat, action }` (at a table:
+**`Action`**: `TakeLink(id)`, `Answer(words)` (the first open input not
+yet answered, or the first), `AnswerTo { ask, words }` (the input whose
+`Ask::id` is `ask`), `Vote { who, how, proof }`,
+`TakeFork { fork, from }`, `Wait(ms)`, `As { seat, action }` (in a cohort:
 the Linker in `seat` does `action`). A `Wait` is part of the log like any
 other action, so a replay takes timed Links where the reading did: the
 platform logs one when a timed Link's time runs out (or whenever it likes;
@@ -104,8 +108,8 @@ decides who sees them.
 | `pov` | Who the Linker looks through. |
 | `now` | The clock's stop. |
 | `text` | The paragraphs the last action (or the start) showed, in order: `Para`s, each a list of `Span { text, style, pause }` with `style` from `italic`, `bold`, `strikethrough`, `redacted`, `cue`, `direction`. A `redacted` span's text is `█`, one for each character hidden: redacted words never reach the view, only their length. A `Para` also has `pause` (a `Pause { ms, kind }` to wait after the paragraph before it, from `[after 2s]` or `[beat 2s]`), `verse`, `quote` (a `Quote { kind, by, first }` for a paragraph in a `[quote …]` block, `first` on the one that begins it), `speech` and `item` (below); a span's `pause` is set only on text appended after a wait. `Para::plain()` reads one as text. See `run.md`, Text. |
-| `links` | The Links offered: `{ id, label, due_in }`, the label a `Para`. `due_in` is set on a Link timed in real time (`~ after 5m`): the milliseconds left before it is taken by itself. It cannot be taken (`not_offered`); its time runs from when it was first offered this turn, and the platform counts it down and sends `Wait`. |
-| `asks` | The open inputs: `{ kind, prompt, options, labels, methods, method_labels, length, max, voted }` (Asks, below). |
+| `links` | The Links offered: `{ id, label, due_in, consensus }`, the label a `Para`. `due_in` is set on a Link timed in real time (`~ after 5m`): the milliseconds left before it is taken by itself. It cannot be taken (`not_offered`); its time runs from when it was first offered this turn, and the platform counts it down and sends `Wait`. `consensus` is set on a Link that is a vote (`~ consensus`): `{ chosen_by, mine }`, the seats that have chosen its target so far, in order, and whether the Linker seeing it is one. Only those the vote is for see those Links. |
+| `asks` | The open inputs: `{ id, kind, prompt, options, labels, methods, method_labels, length, max, voted, answered, value, votes }` (Asks, below). |
 | `over` | Nothing offered, nothing asked: the reading has ended. |
 
 **Who speaks.** A line of dialogue (`@leo …`, under `dialogue: script` or
@@ -137,11 +141,22 @@ paragraph.
 | `note` | `{note who: cover, is: suspect ~ in notebook}` | `prompt`, `options` and `labels` (whom), `methods` and `method_labels` (what) | `Answer([whom, what])`. A note the story refuses is not an error: the text says why, and nothing is kept |
 | `accuse` | `{accuse who: suspect, how: scenario.methods, …}`, the jury | `prompt`, `options` and `labels` (the suspects), `methods` and `method_labels` (how; empty when the jury asks no how), `voted` | `Vote { who, how, proof }` (`how` is `""` when there are no methods). Not asked once decided |
 
-`options` and `methods` are ids; `labels` and `method_labels` are their
-names as the reader knows them, in the same order (a bar while redacted),
-for the buttons. `voted` says whether the Linker being served has voted.
-An `Answer` goes to the first open input that is not the jury, so a page
-answers them in the order they are listed.
+`id` names the input, to answer it by: its `for:` as written (`me.name`,
+`moderator`), else its kind (`note`, `accuse`); a second input with the
+same would be `moderator#2`. `options` and `methods` are ids; `labels` and
+`method_labels` are their names as the reader knows them, in the same
+order (a bar while redacted), for the buttons. `voted` says whether the
+Linker being served has voted. `answered` and `value` say whether they
+have answered it here, and with what (the words, last given): an answered
+input stays open, so a page can show it done and let it be changed.
+`votes`, for a `ballot` or the jury, is `{ voter, cast, of }`: whether the
+Linker served has a vote, and how many of those who do have cast one, never
+who.
+
+Answer one input with `AnswerTo { ask, words }` (`{:answer, ask, words}`).
+`Answer(words)` (`{:answer, words}`) answers the first not yet answered,
+or the first if all are: enough for a Nib that asks one thing. A `Vote`'s
+`how` is `""` (or `nil` through the NIF) when the jury has no methods.
 
 **`Refused`**: `{ kind, message, at }`. `kind.code()` gives a stable name
 for an Elixir atom:
@@ -223,7 +238,7 @@ the true ending `[finale]`, and the epilogues after it `[epilogue]`.
 
 **What changed.** A step reports what it changed for the values marked
 `~ track`, in `nib_shown.changes` (events.md §9.8). **Not yet:** at a
-table, the engine's events are the actor's; locks, claims and clashes in a
+cohort, the engine's events are the actor's; locks, claims and clashes in a
 stream of the shared world are still to come.
 
 ## The log, and what to persist
@@ -239,6 +254,13 @@ a different roll, a different order, a Link offered or not. A log from an
 older version may still replay, but nothing promises the same text, and a
 replay may be refused partway (`at` says where). The platform's own event
 log keeps what the Linker actually saw, so nothing is lost either way.
+
+Version 2 (v0.6.3): in a cohort, a deck's `rest` counts only the guests,
+`nib_shown` counts the actor's own `visit` and `passed`, a consensus vote
+may be changed, and `Answer` without an id goes to the first input not yet
+answered. Alone, only an encounter reads differently: its passages are in
+the place it began, so going into one fires no `leave` or `enter`, and
+whoever follows the pov stays in that place.
 
 **Why it is deterministic.** Every map in the interpreter is a `BTreeMap`
 or `BTreeSet`, so nothing depends on a hasher's order. Every roll and
@@ -335,14 +357,15 @@ is compiled: Rustler builds the crate in release mode with `mix compile`.
 | `map(inklink)` | `%{nodes: […], edges: […]}` | dirty CPU |
 | `replay(inklink, seed, start, actions, upto \\ nil)` | `{:ok, state}` | dirty CPU |
 | `replay_all(inklink, seed, start, actions)` | `{:ok, [state]}` | dirty CPU |
-| `engine_version()` | `1` | normal |
+| `engine_version()` | `2` | normal |
 
 - **Handles.** An `inklink` and a `state` are resources: references the
   Elixir side holds, never copies. The BEAM frees them when nothing holds
   them. Keep one state per Nib shown, if going back needs it.
 - **Terms.** `start` is `%{nib: _, pov: _, hints: _}`, every key optional.
-  An action is `{:take_link, id}`, `{:answer, [word]}`,
-  `{:vote, who, how, [proof]}` or `{:take_fork, fork, from}`. A refusal is
+  An action is `{:take_link, id}`, `{:answer, [word]}`, `{:answer, ask,
+  [word]}`, `{:vote, who, how | nil, [proof]}`, `{:take_fork, fork, from}`,
+  `{:wait, ms}` or `{:as, seat, action}`. A refusal is
   `{:error, {code, message, at}}`. A term of the wrong shape raises
   `ArgumentError`.
 - **Schedulers.** Every call that plays the story or reads a whole file runs
@@ -363,23 +386,28 @@ The platform's stub engine can serve as an oracle: run its Ex 3 scenarios
 against `Inkjot.Engine`, and compare the two engines' views over random
 readings.
 
-## A table
+## A cohort
 
-`Start { seats: vec!["guest"; 7], .. }` seats seven Linkers at Ex 7's
-table, each a seat of `guest` (`guest_1` to `guest_7`), refused if the
+`Start { seats: vec!["guest"; 7], .. }` seats a cohort of seven Linkers
+at Ex 7's gathering, each a seat of `guest` (`guest_1` to `guest_7`), refused if the
 Inklink's `cohort:` does not allow that many or a seat is no one a Linker
 may play. Then:
 
 - Every action is someone's: `Action::As { seat, action }`. A bare action
-  is refused (`not_offered`), except `Wait`, which is the table's.
+  is refused (`not_offered`), except `Wait`, which is the cohort's.
 - Each seat has its own view, `state.view_of(seat)`, worked out after
   every action; `state.view()` is the one who acted. A seat the action
   showed nothing new to, at the same Nib, keeps the text it was reading.
 - A Link `~ for cohort` moves everyone; a consensus or a ballot waits for
-  the others (`run.md`, Votes at a table). Forks and Inquests are solo.
+  the others (`run.md`, Votes in a cohort). Forks and Inquests are solo.
 - The events are the actor's: `nib_shown` is the Nib in front of the one
-  who acted. The other seats' views say where they are.
-- The log is the actions, `As` and all; a replay seats the same table and
+  who acted, its `visit` their own arrivals there, and its `passed` what
+  they passed (a `~ for cohort` Link moves the others too, but those are
+  not the actor's). The other seats' views say where they are.
+- A `rest` card in a deck (`card townsfolk: rest`) is one for each seated
+  Linker of a kind `~ one per linker`: a seat of its own (a Storyteller)
+  draws no card.
+- The log is the actions, `As` and all; a replay seats the same cohort and
   plays them, every seat seeing what it saw.
 
 In Elixir: `start(inklink, seed, %{seats: List.duplicate("guest", 7)})`,

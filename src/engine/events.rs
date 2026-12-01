@@ -130,7 +130,8 @@ pub(super) fn events(
         .into_iter()
         .map(|(kind, data)| Event { kind, data })
         .collect();
-    let mut passed: Vec<String> = run.trail().to_vec();
+    // The actor's own: in a cohort, others the action moved are not theirs.
+    let mut passed: Vec<String> = run.trail_of(&view.pov);
     // The Nib itself is not passed. (After an act, the pov is back where
     // it was, and that Nib was not entered again.)
     if passed.last() == Some(&view.nib) {
@@ -146,12 +147,15 @@ pub(super) fn events(
                 "links",
                 strings(view.links.iter().map(|l| l.id.clone()).collect()),
             ),
-            ("visit", Value::Num(run.visits_to(&view.nib).to_string())),
+            (
+                "visit",
+                Value::Num(run.visits_by(&view.pov, &view.nib).to_string()),
+            ),
             ("changes", changes),
         ]),
     });
     // Reached on arrival, not again for each answer given while there.
-    let arrived = run.trail().contains(&view.nib);
+    let arrived = run.trail_of(&view.pov).contains(&view.nib);
     if arrived && view.tags.iter().any(|t| t == "finale") {
         *ending = Some(view.nib.clone());
         out.push(Event {

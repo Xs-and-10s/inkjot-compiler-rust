@@ -79,11 +79,11 @@ fn random_game(n: usize, seed: u64, picks: &[u16], limit: usize) -> Result<Strin
                     let who = &ask.options[next(ask.options.len())];
                     run.vote(who, "", &[])
                 }
-                "name input" => run.answer(&[format!("Name{}", next(100))]),
-                "text input" => run.answer(&["A report.".to_string()]),
+                "name input" => run.answer_to(Some(&ask.id), &[format!("Name{}", next(100))]),
+                "text input" => run.answer_to(Some(&ask.id), &["A report.".to_string()]),
                 _ => {
                     let pick = &ask.options[next(ask.options.len())];
-                    run.answer(std::slice::from_ref(pick))
+                    run.answer_to(Some(&ask.id), std::slice::from_ref(pick))
                 }
             };
             // A seat with no vote is refused; that is not a failure.

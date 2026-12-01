@@ -596,7 +596,8 @@ Tests name a seat: `set guest_2.alive: no`.
 
 **Decks.** `deck roles` with `~ card mafia: members`, `~ card doctor: 1`,
 `~ card townsfolk: rest` (as many as make one card for each player
-seated), or `~ card locket, compass` (one of each). A deck is built the
+seated: each Linker of a kind `~ one per linker`, so a Storyteller in a
+seat of their own draws none), or `~ card locket, compass` (one of each). A deck is built the
 first time it is shuffled; `shuffle roles` builds it if need be and
 shuffles it, from the run's own dice.
 
@@ -619,7 +620,10 @@ its passage. `{present linker}` is the name of whoever is reading.
 
 `max(a, b, …)` and `min(…)` are the largest and smallest.
 
-## Votes at a table
+## Votes in a cohort
+
+A **cohort** is the Linkers playing together (`mode: cohort`); a `table`
+is something else, a table of rows to roll or draw.
 
 ```text
 > ~ for guest where: it.alive and it.team == mafia ~ consensus
@@ -641,6 +645,14 @@ done, by its voter (`me`), with `target` the winner. `x.chosen_by` lists who
 voted for x, first to last. `~ consensus 2`: each chooses two, staying
 until they have, and `targets` is the two most chosen, most first.
 
+**Changing a vote.** A voter who comes back to the Links (Ex 7's
+`[[Change your mind->night:again]]`, a passage that embeds the night's
+Links without running the night's header again) may vote again: a vote
+for a target they have already chosen stands as it was; one more than they
+may cast replaces their earliest, so changing a vote places it again, last.
+The engine shows each voter, on each Link of the vote, who has chosen its
+target so far and whether they have (`engine.md`, `consensus`).
+
 **`cohort.all.chose`**: everyone seated has taken a Link this turn (not a
 hint or a switch).
 
@@ -657,7 +669,7 @@ keeps one value for each gnome: `sorrel.trust`, `raise self.trust 1`,
 relation between two (Ex 2's `trust: roland, eldric`) keeps one, `trust`.
 
 **Around the table.** `relation seat: each guest ~ ring ~ in order joined`
-seats the table in a ring, in the order they joined; `spreads 1 from
+seats the cohort in a ring, in the order they joined; `spreads 1 from
 all(guest, where: it.heard) to nearest(guest, where: not it.heard) ~ along
 seat` goes round it to the next seat that fits.
 
@@ -667,7 +679,7 @@ were. A statement about `me` (`set me.role: top of my hand`) is each
 Linker's, and is done again for each.
 
 **The game ends** with `finale when:` in a `[finale]` passage: as each turn
-begins, the first (in source order) whose condition holds sends the table
+begins, the first (in source order) whose condition holds sends the cohort
 there, once the action in hand is done, and the Link it was taking leads
 nowhere else.
 
@@ -745,7 +757,7 @@ Rules may be kept in a passage tagged `[rules]`, as in the config.
 **Quantifiers** end with a dot, the dot followed by a space: `some P.
 {{ it is P }} in notebook`, `no B. {{ B slugged }}`, `some B, S. {{ B
 soil S }} and S != clay`. (`no guest where: …`, without a dot, counts a
-kind; see "Votes at a table".)
+kind; see "Votes in a cohort".)
 
 ### Truth, seeing, and one value
 
@@ -1105,7 +1117,7 @@ Links, until it is answered (Ex 2's mouth hears three cantrips, then decides).
 | `{name input for: me.name, max: 24}` | text, not empty, at most `max` letters | text; `{me.name}` shows it, and a `custom` character's name is empty until then |
 | `{choose input for: words, from: cantrip, length: 3}` | that many of the things of that kind (or entries of a list, `from: moderators`, or a list worked out when it is asked, `from: all(seed, where: me.holds(it))`), in order | a list: `words == [gust, spark, hush]`; with `length: 1`, the one chosen |
 | `{text input for: report, max: 600}` | any text, at most `max` characters | text |
-| `{ballot for: chosen_special, from: specials, voters: all(guest), ties: draw}` | one of the list's entries, once each voter | the most chosen, when every voter has answered; see "Votes at a table" |
+| `{ballot for: chosen_special, from: specials, voters: all(guest), ties: draw}` | one of the list's entries, once each voter | the most chosen, when every voter has answered; see "Votes in a cohort" |
 
 The rest of the family (`pick`, `rank`, `number`, `secret`, …) is checked
 but not run yet.
@@ -1119,7 +1131,7 @@ together. The pairing with the most votes wins; a tie is a hung jury, which
 votes again as often as `revote:` allows and then stays hung, or, with
 `ties: draw`, is drawn by lot among the tied (`accusation.drawn`).
 
-At a table (Ex 7), `who:` may be a list worked out when the jury sits
+In a cohort (Ex 7), `who:` may be a list worked out when the jury sits
 (`who: all(guest, where: it.alive)`), `how:` may be left out, and
 `voters:` says who votes (`all(guest, where: it.alive and not
 it.voteless)`; `accusation.voters` keeps them): the others are not waited

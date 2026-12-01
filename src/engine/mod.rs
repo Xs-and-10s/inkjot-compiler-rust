@@ -35,7 +35,7 @@
 //! `guest_1`, `guest_2`, …). Each seat has its own view
 //! ([`State::view_of`]); a Linker acts through [`Action::As`], and the
 //! state's [`State::view`] is then theirs. Real time ([`Action::Wait`]) is
-//! the table's.
+//! the cohort's.
 
 mod events;
 
@@ -46,14 +46,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
 use crate::json::{self, Value};
-use crate::run::{Ask, Run, Story};
 pub use crate::run::{
-    Edge, Item, Node, Para, Pause, Quote, Span, Speech, StoryMap, Told, ToldKind, BAR,
+    Ask, Edge, Item, Node, Para, Pause, Quote, Span, Speech, StoryMap, Told, ToldKind, Votes, BAR,
 };
+use crate::run::{Run, Story};
 
 /// The engine's version. Logs recorded under one version replay the same
 /// way under it; the platform records it with every reading.
-pub const ENGINE_VERSION: u32 = 1;
+pub const ENGINE_VERSION: u32 = 2;
 
 /// The IR versions this engine reads.
 pub const IR_VERSIONS: [&str; 1] = ["3"];
@@ -159,8 +159,13 @@ pub struct Meta {
     pub start: String,
     /// The `pov:` setting: who a Linker looks through, the default first.
     pub povs: Vec<String>,
-    /// The characters marked `~ selectable`, for a lobby to offer.
+    /// The characters marked `~ selectable`, for a lobby to offer. A seat
+    /// made of a kind `~ one per linker` (`guest_1`) is not listed; its kind
+    /// (`guest`) is.
     pub selectable: Vec<String>,
+    /// The kinds `~ one per linker` (`guest`): as many Linkers may play one
+    /// as the cohort seats, each in a seat of their own.
+    pub one_per_linker: Vec<String>,
     /// The Inker's tags: `comedy`, `cozy`.
     pub tags: Vec<String>,
     /// The engine that read it: [`ENGINE_VERSION`].
@@ -168,7 +173,7 @@ pub struct Meta {
     /// Inquests a reading has: the `inquests` resource, when the Inklink
     /// declares it and hides at least one fork. `None`: no Inquests.
     pub inquests: Option<u32>,
-    /// `cohort: 5..=12`: how many may sit at a table, the most `None` for
+    /// `cohort: 5..=12`: how many may sit in a cohort, the most `None` for
     /// no limit. `None` for an Inklink with no `cohort:`.
     pub cohort: Option<(u32, Option<u32>)>,
 }
@@ -212,6 +217,7 @@ impl Inklink {
                 start: text("start").to_string(),
                 povs: story.povs().to_vec(),
                 selectable: story.selectable(),
+                one_per_linker: story.one_per_linker(),
                 tags: config_tags(ir),
                 engine: ENGINE_VERSION,
                 inquests: inquests(ir).filter(|_| story.has_forks()),
@@ -248,7 +254,12 @@ impl Inklink {
                 run.turn_off_hints();
             }
             if let Some(pov) = &start.pov {
-                if !self.story.povs().contains(pov) && !self.meta.selectable.contains(pov) {
+                let seat = self
+                    .story
+                    .of(pov)
+                    .is_some_and(|k| self.meta.selectable.contains(&k.to_string()));
+                if !self.story.povs().contains(pov) && !self.meta.selectable.contains(pov) && !seat
+                {
                     return Err(refused(
                         RefusedKind::StoryError,
                         format!("`{pov}` is not someone a Linker may play"),
@@ -281,7 +292,7 @@ impl Inklink {
         })
     }
 
-    /// Seat a table: each seat must be someone a Linker may play, and the
+    /// Seat a cohort: each seat must be someone a Linker may play, and the
     /// table a size the Inklink's `cohort:` allows.
     fn start_table(&self, mut run: Run, seed: u64, start: &Start) -> Result<State, Refused> {
         for seat in &start.seats {
@@ -298,7 +309,7 @@ impl Inklink {
                 let most = hi.map_or(String::from(" or more"), |h| format!(" to {h}"));
                 return Err(refused(
                     RefusedKind::StoryError,
-                    format!("a table of {n}; this Inklink seats {lo}{most}"),
+                    format!("a cohort of {n}; this Inklink seats {lo}{most}"),
                 ));
             }
         }
@@ -444,8 +455,12 @@ impl Default for Start {
 pub enum Action {
     /// Take the Link with this id.
     TakeLink(String),
-    /// Answer the open input: a name, or the words chosen.
+    /// Answer the first open input not yet answered (or the first, if all
+    /// are): a name, or the words chosen.
     Answer(Vec<String>),
+    /// Answer the open input whose `Ask::id` is `ask`: for a Nib that asks
+    /// more than one thing (a name and a choice), or to change an answer.
+    AnswerTo { ask: String, words: Vec<String> },
     /// Vote in the jury: a suspect, a method, and the proof cited.
     Vote {
         who: String,
@@ -459,7 +474,7 @@ pub enum Action {
     /// Real time passes, in milliseconds, as the platform counts it: a
     /// Link timed `~ after 5m` is taken by itself when its time comes.
     Wait(u64),
-    /// At a table: the Linker in `seat` does `action`.
+    /// In a cohort: the Linker in `seat` does `action`.
     As { seat: String, action: Box<Action> },
 }
 
@@ -473,6 +488,19 @@ pub struct Link {
     /// this many milliseconds from now, when the platform says that much
     /// time has passed (`Action::Wait`). `None` for every other Link.
     pub due_in: Option<u64>,
+    /// A Link that is a vote (`~ consensus`): who has chosen its target so
+    /// far, and whether the Linker seeing it has. `None` for every other.
+    pub consensus: Option<Consensus>,
+}
+
+/// The votes on one consensus Link, as those who may vote see them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Consensus {
+    /// The seats that have chosen this Link's target, in the order they
+    /// chose.
+    pub chosen_by: Vec<String>,
+    /// The Linker seeing it is one of them.
+    pub mine: bool,
 }
 
 /// What the Linker sees now.
@@ -515,7 +543,7 @@ pub struct State {
     /// The forks behind each offered Link here, worked out with the view,
     /// so asking for them is a read. Never part of the view.
     forks: BTreeMap<String, Vec<Link>>,
-    /// At a table, each seat's view; `view` is the last to act's.
+    /// In a cohort, each seat's view; `view` is the last to act's.
     views: BTreeMap<String, View>,
 }
 
@@ -532,19 +560,19 @@ impl std::fmt::Debug for State {
 }
 
 impl State {
-    /// What the Linker sees: alone, the one Linker; at a table, the one who
+    /// What the Linker sees: alone, the one Linker; in a cohort, the one who
     /// acted last (at the start, the first seat).
     pub fn view(&self) -> &View {
         &self.view
     }
 
-    /// The seats at a table, in the order they joined: `guest_1`, … Empty
+    /// The seats in a cohort, in the order they joined: `guest_1`, … Empty
     /// for a solo reading.
     pub fn seats(&self) -> &[String] {
         self.run.seated()
     }
 
-    /// What the Linker in `seat` sees. `None` for a seat not at the table.
+    /// What the Linker in `seat` sees. `None` for a seat not in the cohort.
     pub fn view_of(&self, seat: &str) -> Option<&View> {
         self.views.get(seat)
     }
@@ -613,6 +641,14 @@ impl State {
         self.act(&Action::Answer(words.to_vec()))
     }
 
+    /// Answer the open input `ask` (an `Ask::id`).
+    pub fn answer_to(&self, ask: &str, words: &[String]) -> Result<State, Refused> {
+        self.act(&Action::AnswerTo {
+            ask: ask.to_string(),
+            words: words.to_vec(),
+        })
+    }
+
     /// The forks that stand in for the offered Link `link`, in the order
     /// the Inker wrote them. `from`: the passage the Linker is asking from,
     /// when it is not this state's Nib. Forks are never in the view: they
@@ -633,6 +669,7 @@ impl State {
                     id,
                     label,
                     due_in: None,
+                    consensus: None,
                 })
                 .collect())
         })
@@ -659,7 +696,7 @@ impl State {
     pub fn act(&self, action: &Action) -> Result<State, Refused> {
         guarded(|| {
             let table = !self.views.is_empty();
-            // At a table, everything but real time is someone's to do.
+            // In a cohort, everything but real time is someone's to do.
             let (seat, inner) = match action {
                 Action::As { seat, action } => (Some(seat.as_str()), action.as_ref()),
                 other => (None, other),
@@ -674,7 +711,7 @@ impl State {
                 Some(s) if !table => {
                     return Err(refused(
                         RefusedKind::NotOffered,
-                        format!("`{s}`: this reading is not at a table"),
+                        format!("`{s}`: this reading is not in a cohort"),
                     ))
                 }
                 Some(s) => self.views.get(s).ok_or_else(|| {
@@ -683,7 +720,7 @@ impl State {
                 None if table && !matches!(inner, Action::Wait(_)) => {
                     return Err(refused(
                         RefusedKind::NotOffered,
-                        "at a table, say who acts: `As { seat, action }`",
+                        "in a cohort, say who acts: `As { seat, action }`",
                     ))
                 }
                 None => &self.view,
@@ -697,6 +734,9 @@ impl State {
             let (done, otherwise) = match inner {
                 Action::TakeLink(id) => (run.choose(id), RefusedKind::StoryError),
                 Action::Answer(words) => (run.answer(words), RefusedKind::BadAnswer),
+                Action::AnswerTo { ask, words } => {
+                    (run.answer_to(Some(ask), words), RefusedKind::BadAnswer)
+                }
                 Action::Vote { who, how, proof } => {
                     (run.vote(who, how, proof), RefusedKind::BadAnswer)
                 }
@@ -768,6 +808,14 @@ impl State {
                 RefusedKind::NotAsking,
                 "nothing here is asking for an answer",
             )),
+            Action::AnswerTo { ask, .. }
+                if !view.asks.iter().any(|a| a.id == *ask && a.kind != "accuse") =>
+            {
+                Err(refused(
+                    RefusedKind::NotAsking,
+                    format!("nothing here is asking `{ask}`"),
+                ))
+            }
             Action::Vote { .. } if !asks(true) => {
                 Err(refused(RefusedKind::NotAsking, "no jury is sitting here"))
             }
@@ -824,7 +872,15 @@ fn see(run: &mut Run) -> Result<View, String> {
         .into_iter()
         .map(|(id, label)| {
             let due_in = run.due_in_id(&id);
-            Link { id, label, due_in }
+            let consensus = run
+                .consensus_tally(&id)
+                .map(|(chosen_by, mine)| Consensus { chosen_by, mine });
+            Link {
+                id,
+                label,
+                due_in,
+                consensus,
+            }
         })
         .collect();
     let asks = run.asks()?;
@@ -890,6 +946,7 @@ fn forks_of(run: &mut Run, view: &View) -> Result<BTreeMap<String, Vec<Link>>, S
                 id,
                 label,
                 due_in: None,
+                consensus: None,
             })
             .collect();
         if !found.is_empty() {

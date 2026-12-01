@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.6.3 (unreleased)
+
+For the platform's third handoff (`docs/platform/handoff-3.md`).
+`ENGINE_VERSION` is 2: cohort readings read differently (solo ones do
+not). The IR is unchanged apart from what new words add.
+
+### Playing together
+
+- Asks have an `id` (their `for:` as written, else their kind), and
+  `answered` and `value`; `Action::AnswerTo { ask, words }` (the NIF's
+  `{:answer, ask, words}`) answers one by id. `Answer(words)` now answers
+  the first input not yet answered, so a Nib that asks a name and a choice
+  no longer gives the choice the name.
+- A ballot's or jury's ask has `votes`: whether the seat served may vote,
+  and how many have (`cast` of `of`), never who.
+- A consensus Link shows its votes to those who may vote: `consensus:
+  { chosen_by, mine }`. A voter who comes back may change their vote: a
+  vote for a target already chosen stands, and one more than they may cast
+  replaces their earliest.
+- A deck's `rest` makes a card for each seated Linker of a kind `~ one
+  per linker`, not for a seat of its own (a Storyteller).
+- `nib_shown` in a cohort is the actor's: `visit` counts their own
+  arrivals, `passed` only what they passed.
+- `meta.selectable` lists a kind `~ one per linker`, not its seats;
+  `meta.one_per_linker` names those kinds.
+- A list or `{retold}` shown mid-paragraph comes after the words before
+  it, which become a paragraph of their own.
+- The NIF takes `nil` for a vote's `how`.
+- An encounter's passages are in the place it began: going into one is not
+  leaving the place, and a follower stays there (Ex 9's Thwaite was
+  nowhere during the Warden's fight; found by its random test).
+- Ex 7: the night's Links are in `night:choices`, embedded in the night
+  and in `night:again`, where a voter goes to change their mind; the
+  Storyteller has a Link to wait for morning.
+- engine.md and run.md say **cohort** for Linkers playing together (`A
+  cohort`, `Votes in a cohort`); a `table` is a table of rows.
+
 ## 0.6.2 (29 Nov 2026)
 
 For the platform's second handoff (`docs/platform/handoff-2.md`). Every

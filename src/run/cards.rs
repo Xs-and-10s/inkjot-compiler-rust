@@ -21,7 +21,8 @@
 //! **Decks.** A deck is built from its `card`s the first time it is
 //! shuffled: `card doctor: 1` is one, `card mafia: members` as many as that
 //! says, `card townsfolk: rest` as many as make one card for each player
-//! seated; `card locket, compass` is one of each. `shuffle` builds it if
+//! seated (each seated Linker of a kind `~ one per linker`: a Storyteller
+//! is not one); `card locket, compass` is one of each. `shuffle` builds it if
 //! need be, then shuffles what is in it.
 //!
 //! **Piles.** `pile hand ~ per guest` is one pile for each guest: `my
@@ -74,9 +75,24 @@ impl Run {
         )
     }
 
-    /// How many players are seated: one, playing solo.
-    fn seated_count(&self) -> usize {
-        self.order.len().max(1)
+    /// How many players a `rest` card counts: the seated Linkers of a
+    /// kind `~ one per linker` (the guests), not a Storyteller or another
+    /// seat of its own; with none such, everyone seated; alone, one.
+    fn players_count(&self) -> usize {
+        let guests = self
+            .order
+            .iter()
+            .filter(|w| {
+                self.story
+                    .of(w)
+                    .is_some_and(|k| self.story.field(k, "one_per_linker") == &Value::Bool(true))
+            })
+            .count();
+        if guests > 0 {
+            guests
+        } else {
+            self.order.len().max(1)
+        }
     }
 
     /// `shuffle roles`: build the deck if it has never been, then shuffle.
@@ -103,7 +119,7 @@ impl Run {
             }
             let used: usize = counted.iter().map(|(_, n)| n).sum();
             if let Some(card) = rest {
-                counted.push((card, self.seated_count().saturating_sub(used)));
+                counted.push((card, self.players_count().saturating_sub(used)));
             }
             self.lists.insert(deck.to_string(), Vec::new());
             for (card, n) in counted {

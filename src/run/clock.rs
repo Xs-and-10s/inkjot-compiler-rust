@@ -213,7 +213,7 @@ impl Run {
         self.enter_finale()
     }
 
-    /// Serve this Linker: sit at their seat at a table, or, alone, be them.
+    /// Serve this Linker: take their seat in a cohort, or, alone, be them.
     fn seat(&mut self, who: &str) -> R<()> {
         if self.order.is_empty() {
             Ok(())
