@@ -1,6 +1,6 @@
 [package]
 name = "inkjot_nif"
-version = "0.6.2"
+version = "0.6.3"
 edition = "2021"
 description = "The Inkjot engine as an Erlang NIF, for the Inklinks platform"
 license = "MIT OR Apache-2.0"

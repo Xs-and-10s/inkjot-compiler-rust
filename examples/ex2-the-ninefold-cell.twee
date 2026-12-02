@@ -39,11 +39,11 @@ place gate: "the Gate"
 place scriptorium: "the Scriptorium"
 place well: "the Well of the Eye"
 place armory: "the Broken Armory"
-place oubliette: "the oubliette"
+place oubliette: "the Oubliette"
 place ossuary: "the Ossuary"
-place chapel: "the defiled chapel"
-place threshold: "the threshold" ~ checkpoint
-place sanctum: "the Host’s sanctum"
+place chapel: "the Defiled Chapel"
+place threshold: "the Threshold" ~ checkpoint
+place sanctum: "the Host’s Sanctum"
 
 state grate_up: no
 state unbolted: no
@@ -380,7 +380,7 @@ From beyond that door, Eldric’s voice: “…Was that you?”
 :: oubliette:climb [act]
 move me to ossuary
 raise trust 1 once
-retell: "Roland climbed the knight’s chain out of the pit, and for once said nothing clever."
+retell: "Roland climbed the knight’s chain out of the pit, and for once said nothing clever." ~ once
 --
 Hand over hand, up fifteen feet of chain that held Eldric to a pillar an hour ago. At the top a big hand closes on your wrist and hauls.
 

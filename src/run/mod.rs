@@ -2772,7 +2772,8 @@ impl Run {
                 self.locals.insert(name.to_string(), local);
             }
         } else if let Some(text) = s.get("retell") {
-            self.retell_line(&text.clone())?;
+            let once = s.get("once") == Some(&Value::Bool(true));
+            self.retell_line(&text.clone(), once)?;
         } else if s.get("retelling").is_some() {
             // How a `[retell]` passage tells it: read by `{retold}`.
         } else if let Some(effect) = s.get("effect") {

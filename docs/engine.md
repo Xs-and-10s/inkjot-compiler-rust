@@ -322,7 +322,7 @@ itself stays dependency-free: Rustler is only in `inkjot_nif`.
 
 ```elixir
 # The platform's mix.exs
-{:inkjot, github: "Xs-and-10s/inkjot-compiler-rust", tag: "v0.6.2"}
+{:inkjot, github: "Xs-and-10s/inkjot-compiler-rust", tag: "v0.6.3"}
 ```
 
 It needs Elixir 1.15 or later and a Rust toolchain (1.91 or later) where it
