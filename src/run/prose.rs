@@ -247,6 +247,18 @@ impl Para {
         spaced && t.trim_end().ends_with(['.', '!', '?'])
     }
 
+    /// Drop the spaces at the end.
+    pub fn trim_end(&mut self) {
+        while let Some(last) = self.runs.last_mut() {
+            let kept = last.text.trim_end().len();
+            last.text.truncate(kept);
+            if !last.text.is_empty() {
+                break;
+            }
+            self.runs.pop();
+        }
+    }
+
     pub fn is_blank(&self) -> bool {
         self.runs.iter().all(|r| r.text.trim().is_empty())
     }

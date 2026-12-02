@@ -207,6 +207,19 @@ fn view_term<'a>(env: Env<'a>, v: &View) -> Term<'a> {
                     ("label", l.label.plain().encode(env)),
                     ("runs", runs_term(env, &l.label)),
                     ("due_in", l.due_in.encode(env)),
+                    (
+                        "consensus",
+                        match &l.consensus {
+                            Some(c) => atom_map(
+                                env,
+                                &[
+                                    ("chosen_by", c.chosen_by.encode(env)),
+                                    ("mine", c.mine.encode(env)),
+                                ],
+                            ),
+                            None => rustler::types::atom::nil().encode(env),
+                        },
+                    ),
                 ],
             )
         })
@@ -218,6 +231,7 @@ fn view_term<'a>(env: Env<'a>, v: &View) -> Term<'a> {
             atom_map(
                 env,
                 &[
+                    ("id", a.id.encode(env)),
                     ("kind", a.kind.encode(env)),
                     ("prompt", a.prompt.encode(env)),
                     ("options", a.options.encode(env)),
@@ -227,6 +241,22 @@ fn view_term<'a>(env: Env<'a>, v: &View) -> Term<'a> {
                     ("length", a.length.encode(env)),
                     ("max", a.max.encode(env)),
                     ("voted", a.voted.encode(env)),
+                    ("answered", a.answered.encode(env)),
+                    ("value", a.value.encode(env)),
+                    (
+                        "votes",
+                        match &a.votes {
+                            Some(v) => atom_map(
+                                env,
+                                &[
+                                    ("voter", v.voter.encode(env)),
+                                    ("cast", v.cast.encode(env)),
+                                    ("of", v.of.encode(env)),
+                                ],
+                            ),
+                            None => rustler::types::atom::nil().encode(env),
+                        },
+                    ),
                 ],
             )
         })
@@ -262,6 +292,7 @@ fn action_term<'a>(env: Env<'a>, a: &Action) -> Term<'a> {
     match a {
         Action::TakeLink(id) => (atoms::take_link(), id).encode(env),
         Action::Answer(words) => (atoms::answer(), words).encode(env),
+        Action::AnswerTo { ask, words } => (atoms::answer(), ask, words).encode(env),
         Action::Vote { who, how, proof } => (atoms::vote(), who, how, proof).encode(env),
         Action::TakeFork { fork, from } => (atoms::take_fork(), fork, from).encode(env),
         Action::Wait(ms) => (atoms::wait(), ms).encode(env),
@@ -290,14 +321,19 @@ fn decode_start(t: Term) -> NifResult<Start> {
     Ok(start)
 }
 
-/// `{:take_link, id}`, `{:answer, [words]}`, `{:vote, who, how, [proof]}`,
-/// `{:take_fork, fork, from}`, `{:wait, ms}`.
+/// `{:take_link, id}`, `{:answer, [words]}`, `{:answer, ask, [words]}`,
+/// `{:vote, who, how | nil, [proof]}`, `{:take_fork, fork, from}`,
+/// `{:wait, ms}`.
 fn decode_action(t: Term) -> NifResult<Action> {
     let parts = rustler::types::tuple::get_tuple(t)?;
     let tag: Atom = parts.first().ok_or(rustler::Error::BadArg)?.decode()?;
     match (parts.len(), tag) {
         (2, a) if a == atoms::take_link() => Ok(Action::TakeLink(parts[1].decode()?)),
         (2, a) if a == atoms::answer() => Ok(Action::Answer(parts[1].decode()?)),
+        (3, a) if a == atoms::answer() => Ok(Action::AnswerTo {
+            ask: parts[1].decode()?,
+            words: parts[2].decode()?,
+        }),
         (2, a) if a == atoms::wait() => Ok(Action::Wait(parts[1].decode()?)),
         (3, a) if a == atoms::r#as() => Ok(Action::As {
             seat: parts[1].decode()?,
@@ -313,7 +349,8 @@ fn decode_action(t: Term) -> NifResult<Action> {
         }),
         (4, a) if a == atoms::vote() => Ok(Action::Vote {
             who: parts[1].decode()?,
-            how: parts[2].decode()?,
+            // A jury with no methods: `nil` or `""`.
+            how: parts[2].decode::<Option<String>>()?.unwrap_or_default(),
             proof: parts[3].decode()?,
         }),
         _ => Err(rustler::Error::BadArg),
@@ -387,6 +424,7 @@ fn meta<'a>(env: Env<'a>, inklink: InklinkRef) -> Term<'a> {
             ("start", m.start.encode(env)),
             ("povs", m.povs.encode(env)),
             ("selectable", m.selectable.encode(env)),
+            ("one_per_linker", m.one_per_linker.encode(env)),
             ("tags", m.tags.encode(env)),
             ("engine", m.engine.encode(env)),
             ("inquests", m.inquests.encode(env)),
@@ -464,7 +502,7 @@ fn view<'a>(env: Env<'a>, state: StateRef) -> Term<'a> {
     view_term(env, state.0.view())
 }
 
-/// At a table, what the Linker in `seat` sees: `{:ok, view}`, or
+/// In a cohort, what the Linker in `seat` sees: `{:ok, view}`, or
 /// `{:error, :no_seat}`.
 #[rustler::nif]
 fn view_of<'a>(env: Env<'a>, state: StateRef, seat: String) -> Term<'a> {
@@ -474,7 +512,7 @@ fn view_of<'a>(env: Env<'a>, state: StateRef, seat: String) -> Term<'a> {
     }
 }
 
-/// The seats at a table, in the order they joined; `[]` alone.
+/// The seats in a cohort, in the order they joined; `[]` alone.
 #[rustler::nif]
 fn seats(state: StateRef) -> Vec<String> {
     state.0.seats().to_vec()

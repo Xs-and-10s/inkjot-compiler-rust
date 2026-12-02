@@ -40,7 +40,8 @@ defmodule Inkjot.Engine do
   @type action ::
           {:take_link, String.t()}
           | {:answer, [String.t()]}
-          | {:vote, who :: String.t(), how :: String.t(), proof :: [String.t()]}
+          | {:answer, ask :: String.t(), [String.t()]}
+          | {:vote, who :: String.t(), how :: String.t() | nil, proof :: [String.t()]}
           | {:take_fork, fork :: String.t(), from :: String.t() | nil}
           | {:wait, ms :: non_neg_integer()}
           | {:as, seat :: String.t(), action()}
@@ -64,7 +65,8 @@ defmodule Inkjot.Engine do
   """
   @type pause :: %{ms: non_neg_integer(), kind: String.t()} | nil
   @typedoc """
-  A stretch of text in one style: `italic`, `bold`, `strikethrough`, `redacted`.
+  A stretch of text in one style: `italic`, `bold`, `strikethrough`, `redacted`,
+  and `cue` (a speaker's cue, `direction` too for its stage direction).
   A `redacted` run's text is `█`, one for each character hidden: the words
   never reach the page, only their length. Its pause is set only on a run
   appended after a wait (`[after 2s; append]`).
@@ -78,37 +80,56 @@ defmodule Inkjot.Engine do
   @type quote_block :: %{kind: String.t(), by: String.t() | nil, first: boolean()} | nil
   @typedoc """
   A paragraph: its plain text, its styled runs, the wait before it, whether
-  it is a line of verse (`[verse]`), and the blockquote it is part of.
+  it is a line of verse (`[verse]`), the blockquote it is part of, who speaks
+  it (a line of dialogue), and the list it is an entry of.
   """
   @type paragraph :: %{
           plain: String.t(),
           runs: [run()],
           pause: pause(),
           verse: boolean(),
-          quote: quote_block()
+          quote: quote_block(),
+          speech:
+            %{who: String.t() | nil, name: String.t() | nil, direction: String.t() | nil} | nil,
+          item: %{list: String.t(), mark: String.t() | nil, struck: boolean()} | nil
         }
   @typedoc """
   A Link offered. `due_in` is set on a Link timed in real time (`~ after
   5m`): it cannot be taken, and is taken by itself that many milliseconds
-  from now, once `act(state, {:wait, ms})` says the time has passed.
+  from now, once `act(state, {:wait, ms})` says the time has passed. A
+  Link that is a vote (`~ consensus`) shows who has chosen its target so
+  far, and whether the Linker seeing it has.
   """
   @type link :: %{
           id: String.t(),
           label: String.t(),
           runs: [run()],
-          due_in: non_neg_integer() | nil
+          due_in: non_neg_integer() | nil,
+          consensus: %{chosen_by: [String.t()], mine: boolean()} | nil
         }
+  @typedoc """
+  An open input. Answer it with `{:answer, id, words}` (or `{:answer,
+  words}` for the first not yet answered); see engine.md, Asks.
+  """
   @type ask :: %{
+          id: String.t(),
           kind: String.t(),
           prompt: String.t(),
           options: [String.t()],
+          labels: [String.t()],
           methods: [String.t()],
+          method_labels: [String.t()],
           length: non_neg_integer() | nil,
-          voted: boolean()
+          max: non_neg_integer() | nil,
+          voted: boolean(),
+          answered: boolean(),
+          value: [String.t()] | nil,
+          votes: %{voter: boolean(), cast: non_neg_integer(), of: non_neg_integer()} | nil
         }
   @type view :: %{
           nib: String.t(),
           tags: [String.t()],
+          title: String.t() | nil,
           pov: String.t(),
           now: non_neg_integer(),
           text: [paragraph()],
@@ -150,11 +171,11 @@ defmodule Inkjot.Engine do
   @spec view(state()) :: view()
   defdelegate view(state), to: Native
 
-  @doc "At a table, what the Linker in `seat` sees."
+  @doc "In a cohort, what the Linker in `seat` sees."
   @spec view(state(), String.t()) :: {:ok, view()} | {:error, :no_seat}
   def view(state, seat), do: Native.view_of(state, seat)
 
-  @doc "The seats at a table, in the order they joined (`guest_1`, …); `[]` alone."
+  @doc "The seats in a cohort, in the order they joined (`guest_1`, …); `[]` alone."
   @spec seats(state()) :: [String.t()]
   defdelegate seats(state), to: Native
 

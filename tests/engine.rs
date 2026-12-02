@@ -55,13 +55,21 @@ fn something(state: &State, pick: usize) -> Option<Action> {
     if let Some(ask) = view.asks.first() {
         if view.links.is_empty() || pick.is_multiple_of(3) {
             match ask.kind.as_str() {
-                "name input" => return Some(Action::Answer(vec!["Ash".into()])),
+                "name input" => {
+                    return Some(Action::AnswerTo {
+                        ask: ask.id.clone(),
+                        words: vec!["Ash".into()],
+                    })
+                }
                 "choose input" if !ask.options.is_empty() => {
                     let n = ask.length.unwrap_or(1);
                     let words = (0..n)
                         .map(|i| ask.options[(pick + i * 7) % ask.options.len()].clone())
                         .collect();
-                    return Some(Action::Answer(words));
+                    return Some(Action::AnswerTo {
+                        ask: ask.id.clone(),
+                        words,
+                    });
                 }
                 "accuse" if !ask.voted && !ask.options.is_empty() => {
                     return Some(Action::Vote {

@@ -35,6 +35,7 @@ pub(super) struct Seat {
     output: Vec<super::Para>,
     locals: BTreeMap<String, Local>,
     asking: Vec<Value>,
+    answered: BTreeMap<String, Vec<String>>,
     paused: Option<super::inputs::Paused>,
 }
 
@@ -131,7 +132,7 @@ impl Run {
         self.sit(who[0])
     }
 
-    /// The characters at the table, in seating order. Empty for a run with
+    /// The characters in the cohort, in seating order. Empty for a run with
     /// one Linker.
     pub fn seated(&self) -> &[String] {
         &self.order
@@ -152,6 +153,7 @@ impl Run {
         self.output = seat.output;
         self.locals = seat.locals;
         self.asking = seat.asking;
+        self.answered = seat.answered;
         self.paused = seat.paused;
         Ok(())
     }
@@ -209,6 +211,7 @@ impl Run {
             output: std::mem::take(&mut self.output),
             locals: std::mem::take(&mut self.locals),
             asking: std::mem::take(&mut self.asking),
+            answered: std::mem::take(&mut self.answered),
             paused: self.paused.take(),
         };
         self.parked.insert(self.pov.clone(), seat);

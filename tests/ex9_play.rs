@@ -152,3 +152,26 @@ fn ex9s_own_tests_pass() {
         );
     }
 }
+
+/// Found at random: Thwaite follows into the Warden's encounter. An
+/// encounter's passages are in the place it began, so she stands there
+/// (`thwaite.place.heat` is the cribbing's, not nothing's).
+#[test]
+fn a_follower_stays_in_the_place_of_an_encounter() {
+    let moves = [
+        45, 37, 49, 53, 42, 54, 20, 28, 50, 10, 22, 21, 3, 22, 52, 44, 58, 10, 39, 27, 1, 25, 1,
+        57, 30, 33, 32, 13, 23, 9, 57, 55, 8, 29, 29, 45, 14, 19, 27, 50, 63, 28, 54, 40, 58, 21,
+        21, 20, 7, 43, 10, 51,
+    ];
+    let mut s = start(6790);
+    for m in moves {
+        if s.view().over || s.view().links.is_empty() {
+            break;
+        }
+        let links = s.view().links.clone();
+        let id = links[m % links.len()].id.clone();
+        s = s
+            .take_link(&id)
+            .unwrap_or_else(|e| panic!("taking `{id}` at `{}`: {}", s.view().nib, e.message));
+    }
+}

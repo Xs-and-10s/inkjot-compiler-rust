@@ -400,6 +400,17 @@ Night in {syndicate.setting}. Eyes closed, if you please.
 The lamp is dark tonight. The Long Night keeps its own calendar: tomorrow it turns again.
 
 [end]
+{embed nib: "night:choices"}
+
+> [[Dawn->morning]] ~ for cohort ~ after 2m ~ id dawn ~ then wait until day
+
+:: night:choices
+(((
+What each may do at night, embedded in the night's page and again when a
+voter changes their mind (`night:again`), so the night's own header (a
+night counted, the Collectors' foreclosures) runs once.
+)))
+--
 > ~ for guest where: it.alive and it.team == mafia and syndicate.special == none ~ consensus
 > [[{capital(syndicate.kills)}: {target}->night:done]] ~ at guest where: it.alive and it.team != mafia ~ then set victim: target
 
@@ -431,9 +442,19 @@ replacement the Doctor stops does not use it up.
 > [[Look into {target}->night:looked]] ~ at guest where: it.alive and it != me ~ then assert {{ ^target guilty }} in findings when target.team != town ~ then assert {{ ^target innocent }} in findings when target.team == town ~ then raise finds 1 when target.team != town
 
 > [[Sleep->night:done]] ~ for guest where: it.alive and it.role == townsfolk
-> [[Wait for morning->night:done]] ~ for guest where: not it.alive or it.is(storyteller)
+> [[Wait for morning->night:done]] ~ for guest where: not it.alive ~ id wait_for_morning
+> [[Wait for morning->night:done]] ~ for storyteller ~ id storyteller_waits
 
-> [[Dawn->morning]] ~ for cohort ~ after 2m ~ id dawn ~ then wait until day
+:: night:again
+(((
+A voter back at the night's Links: taking one again changes their vote (a
+vote for the target already chosen stands; another replaces it). Each
+consensus Link shows who has chosen its target so far.
+)))
+--
+You think again.
+
+{embed nib: "night:choices"}
 
 :: night:looked
 (((
@@ -465,6 +486,7 @@ syndicate that has cast none kills nobody.
 --
 You wait for the others.
 
+> [[Change your mind->night:again]] ~ for guest where: it.alive and (it.team == mafia or it.team == cult) ~ id change_your_mind
 > [[Morning->morning]] ~ for cohort ~ when cohort.all.chose ~ then wait until day
 
 :: morning

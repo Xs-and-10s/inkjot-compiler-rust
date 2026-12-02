@@ -70,12 +70,20 @@ fn random_game(seed: u64, picks: &[u16], limit: usize) -> Result<String, String>
         let answering = !asks.is_empty() && (choices.is_empty() || next(3) == 0);
         if let Some(ask) = asks.first().filter(|_| answering) {
             let done = match ask.kind.as_str() {
-                "note" => run.answer(&[
-                    ask.options[next(ask.options.len())].clone(),
-                    ask.methods[next(ask.methods.len())].clone(),
-                ]),
-                "name input" | "text input" => run.answer(&[format!("Name{}", next(100))]),
-                _ => run.answer(&[ask.options[next(ask.options.len())].clone()]),
+                "note" => run.answer_to(
+                    Some(&ask.id),
+                    &[
+                        ask.options[next(ask.options.len())].clone(),
+                        ask.methods[next(ask.methods.len())].clone(),
+                    ],
+                ),
+                "name input" | "text input" => {
+                    run.answer_to(Some(&ask.id), &[format!("Name{}", next(100))])
+                }
+                _ => run.answer_to(
+                    Some(&ask.id),
+                    &[ask.options[next(ask.options.len())].clone()],
+                ),
             };
             done?;
         } else if !choices.is_empty() {

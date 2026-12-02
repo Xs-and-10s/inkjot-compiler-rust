@@ -35,7 +35,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::json::Value;
 use crate::period::{Calendar, Each, Period};
-pub use inputs::Ask;
+pub use inputs::{Ask, Votes};
 pub use map::{Edge, Node, StoryMap};
 pub use prose::{Item, Para, Pause, Quote, Span, Speech, BAR};
 pub use retell::{Told, ToldKind};
@@ -106,7 +106,7 @@ pub struct Story {
     /// `state syndicate` that holds the row drawn.)
     rows: BTreeMap<String, (String, Vec<Value>)>,
     tables: BTreeMap<String, Value>,
-    /// `cohort: 5..=12`: the fewest and most at a table.
+    /// `cohort: 5..=12`: the fewest and most in a cohort.
     cohort: Option<(u32, Option<u32>)>,
     /// Every Inklog `rule` and `never`, in source order (`inklog.rs`).
     rules: Vec<Value>,
@@ -602,7 +602,7 @@ impl Story {
     /// What a thing is one of: `guest_2` of `guest`, `stave#3` of `stave`.
     /// A value's `~ of guest` (`state victim: nobody ~ of guest`) says what
     /// it may hold, and is not one.
-    fn of(&self, id: &str) -> Option<&str> {
+    pub fn of(&self, id: &str) -> Option<&str> {
         match self.kind(id) {
             Some("character" | "npc" | "item") => self.field(id, "of").as_str(),
             _ => None,
@@ -674,7 +674,18 @@ impl Story {
     pub fn selectable(&self) -> Vec<String> {
         self.ids_of("character")
             .into_iter()
-            .filter(|c| self.has_tag(c, "selectable"))
+            .filter(|c| self.has_tag(c, "selectable") && self.of(c).is_none())
+            .collect()
+    }
+
+    /// The characters `~ one per linker` (`guest`): kinds a seat is made
+    /// of, as many as the cohort has, each seat `guest_1`, `guest_2`, ….
+    pub fn one_per_linker(&self) -> Vec<String> {
+        self.ids_of("character")
+            .into_iter()
+            .filter(|c| {
+                self.of(c).is_none() && self.field(c, "one_per_linker") == &Value::Bool(true)
+            })
             .collect()
     }
 }
@@ -722,6 +733,9 @@ pub struct Run {
     holder: BTreeMap<String, String>,
     lists: BTreeMap<String, Vec<Entry>>,
     visits: BTreeMap<String, u32>,
+    /// The same, for each Linker: `(who, passage)`. A cohort's arrival is
+    /// one for each of them, not one for all.
+    seat_visits: BTreeMap<(String, String), u32>,
     once: BTreeSet<String>,
     /// `let`s and Link parameters of the passage being run.
     locals: BTreeMap<String, Local>,
@@ -774,6 +788,9 @@ pub struct Run {
     unseen_by: Vec<String>,
     /// The inputs open to the Linker being served: `{name input}`, `{accuse}`.
     asking: Vec<Value>,
+    /// The open inputs the Linker being served has answered, by `Ask::id`,
+    /// with the words: kept until they arrive somewhere new.
+    answered: BTreeMap<String, Vec<String>>,
     /// An arrival paused at a header input until it is answered.
     paused: Option<inputs::Paused>,
     /// The jury's ballots, by voter, until the jury decides.
@@ -841,8 +858,9 @@ pub struct Run {
     offered_at: BTreeMap<String, u64>,
     /// What the action in hand has done so far, against the step limit.
     work: Work,
-    /// The passages the action in hand entered, in order.
-    trail: Vec<String>,
+    /// The passages the action in hand entered, in order, each with who
+    /// entered it (a `~ for cohort` Link moves everyone).
+    trail: Vec<(String, String)>,
     /// What happened during the action in hand that the engine reports as
     /// an event: `(type, data)`, in order. Not part of the world, so a
     /// rewind never takes it back.
@@ -894,6 +912,7 @@ impl Run {
             holder: BTreeMap::new(),
             lists: BTreeMap::new(),
             visits: BTreeMap::new(),
+            seat_visits: BTreeMap::new(),
             once: BTreeSet::new(),
             locals: BTreeMap::new(),
             evaluating: Vec::new(),
@@ -944,6 +963,7 @@ impl Run {
             dying: Vec::new(),
             unseen_by: Vec::new(),
             asking: Vec::new(),
+            answered: BTreeMap::new(),
             paused: None,
             ballots: BTreeMap::new(),
             tally: Vec::new(),
@@ -1207,7 +1227,7 @@ impl Run {
     pub fn start(&mut self, passage: Option<&str>, who: Option<&str>) -> R<()> {
         self.begin_action();
         if let Some(who) = who {
-            // Alone at a table of `~ one per linker` seats: the first.
+            // Alone, with only `~ one per linker` seats to play: the first.
             self.pov = if self.order.is_empty() && self.is_per_linker(who) {
                 self.seat_for(who, &[])
             } else {
@@ -1294,9 +1314,32 @@ impl Run {
             .collect()
     }
 
-    /// The passages the last action entered, in order.
-    pub fn trail(&self) -> &[String] {
-        &self.trail
+    /// The passages the last action entered, in order: the pov's own.
+    pub fn trail(&self) -> Vec<String> {
+        self.trail_of(&self.pov)
+    }
+
+    /// The passages the last action entered for `who`, in order. Alone,
+    /// every one, whoever the pov was then (a `lead` changes it).
+    pub fn trail_of(&self, who: &str) -> Vec<String> {
+        let alone = self.order.is_empty();
+        self.trail
+            .iter()
+            .filter(|(w, _)| alone || w == who)
+            .map(|(_, p)| p.clone())
+            .collect()
+    }
+
+    /// How many times `who` has arrived at this passage, on the path the
+    /// reading kept: in a cohort, their own arrivals; alone, `visits_to`.
+    pub fn visits_by(&self, who: &str, passage: &str) -> u32 {
+        if self.order.is_empty() {
+            return self.visits_to(passage);
+        }
+        self.seat_visits
+            .get(&(who.to_string(), passage.to_string()))
+            .copied()
+            .unwrap_or(0)
     }
 
     /// How many times the pov's side has arrived at this passage.
@@ -1709,10 +1752,6 @@ impl Run {
         }
         // An echo may look and learn, but take nothing and reach for nothing.
         if self.in_past() && (self.is_claim(link) || f(link, "act").as_str() == Some("take")) {
-            return Ok(false);
-        }
-        // A vote already cast for this, or all a voter may cast.
-        if !self.may_vote(link) {
             return Ok(false);
         }
         // In an encounter: a party member's command, `~ by ivo`, once a
@@ -2381,7 +2420,7 @@ impl Run {
                  check for a `next:` that leads back where it came from"
             ));
         }
-        self.trail.push(passage.to_string());
+        self.trail.push((self.pov.clone(), passage.to_string()));
         // An encounter begins where the pov stands; leaving its passages
         // ends it.
         let is_act = p.tags.iter().any(|t| t == "act");
@@ -2393,13 +2432,19 @@ impl Run {
         let from = self.here().to_string();
         self.at.insert(self.pov.clone(), passage.to_string());
         *self.visits.entry(passage.to_string()).or_default() += 1;
+        *self
+            .seat_visits
+            .entry((self.pov.clone(), passage.to_string()))
+            .or_default() += 1;
         let actor = self.pov.clone();
         // An act is done where the pov is, wherever its passage is kept: a
         // spellbook's act does not take them to the spellbook.
+        // An encounter's passages are in the place it began: going into
+        // one is not going anywhere, and whoever follows stays there too.
         let to = if p.tags.iter().any(|t| t == "act") && !from.is_empty() {
             self.stands(&from)
         } else {
-            place_of(passage).to_string()
+            self.stands(passage)
         };
         // An act kept in a lib, not a place: `here` is still where they are.
         self.acting_in = (story.kind(place_of(passage)) != Some("place")
@@ -2486,6 +2531,7 @@ impl Run {
             }
             if inputs::is_input(stmt) {
                 self.asking.clear();
+                self.answered.clear();
                 let prompt = self.meet_input(stmt)?;
                 self.output.push(prompt.into());
                 self.links.clear();
@@ -2502,6 +2548,7 @@ impl Run {
             }
         }
         self.asking.clear();
+        self.answered.clear();
         let links = self.render(passage, false)?;
         if let Some(next) = next {
             return self.enter(&next, BTreeMap::new());
@@ -3196,8 +3243,8 @@ impl Run {
                         self.known_about(&about, &base, times)?
                     };
                     if !quiet {
-                        self.output
-                            .extend(lines.iter().map(String::as_str).map(Para::plain_text));
+                        let lines = lines.iter().map(String::as_str).map(Para::plain_text);
+                        self.block_out(text, lines.collect());
                     }
                 }
                 "note" => {
@@ -3210,8 +3257,8 @@ impl Run {
                 "retold" => {
                     if !quiet {
                         let lines = self.retelling();
-                        self.output
-                            .extend(lines.iter().map(String::as_str).map(Para::plain_text));
+                        let lines = lines.iter().map(String::as_str).map(Para::plain_text);
+                        self.block_out(text, lines.collect());
                     }
                 }
                 "claimants" => {
@@ -3228,8 +3275,8 @@ impl Run {
                     let kind = f(part, "of_each").as_str().unwrap_or("").to_string();
                     let lines = self.piles_text(&pile, &kind);
                     if !quiet {
-                        self.output
-                            .extend(lines.iter().map(String::as_str).map(Para::plain_text));
+                        let lines = lines.iter().map(String::as_str).map(Para::plain_text);
+                        self.block_out(text, lines.collect());
                     }
                 }
                 "list" => {
@@ -3286,7 +3333,7 @@ impl Run {
                         lines.push(line);
                     }
                     if !quiet {
-                        self.output.extend(lines);
+                        self.block_out(text, lines);
                     }
                 }
                 // Sounds, images, inputs and the like have no text of their own.
@@ -3294,6 +3341,22 @@ impl Run {
             }
         }
         Ok(())
+    }
+
+    /// Paragraphs an insert shows whole (`{list …}`, `{retold}`): the
+    /// words before it in its paragraph come first, as a paragraph of their
+    /// own, and the rest of the paragraph after.
+    fn block_out(&mut self, text: &mut Para, lines: Vec<Para>) {
+        if !text.is_blank() {
+            let keep = Para {
+                speech: text.speech.clone(),
+                ..Para::default()
+            };
+            let mut before = std::mem::replace(text, keep);
+            before.trim_end();
+            self.output.push(before);
+        }
+        self.output.extend(lines);
     }
 
     /// How a value reads in the story: an id reads as its label, a list as

@@ -102,13 +102,13 @@ fn answer_something(run: &mut Run, pick: usize) -> Result<(), String> {
         return Ok(());
     }
     match ask.kind.as_str() {
-        "name input" => run.answer(&["Ash".to_string()]),
+        "name input" => run.answer_to(Some(&ask.id), &["Ash".to_string()]),
         "choose input" => {
             let n = ask.length.unwrap_or(1);
             let words: Vec<String> = (0..n)
                 .map(|i| ask.options[(pick + i * 7) % ask.options.len()].clone())
                 .collect();
-            run.answer(&words)
+            run.answer_to(Some(&ask.id), &words)
         }
         "accuse" if !ask.voted => {
             let who = &ask.options[pick % ask.options.len()];

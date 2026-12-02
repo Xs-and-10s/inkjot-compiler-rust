@@ -55,7 +55,7 @@ fn what_cannot_be_done_is_refused() {
     let inklink = ex7();
     let small = inklink.start(1, &table(3)).unwrap_err();
     assert_eq!(small.kind, RefusedKind::StoryError);
-    assert!(small.message.contains("a table of 3"), "{}", small.message);
+    assert!(small.message.contains("a cohort of 3"), "{}", small.message);
     let stranger = Start {
         seats: vec!["lamplighter".into(); 5],
         ..Start::default()
@@ -125,8 +125,14 @@ fn play(n: usize, seed: u64, picks: &[(u8, u8)]) -> Vec<State> {
                     how: String::new(),
                     proof: Vec::new(),
                 },
-                "name input" | "text input" => Action::Answer(vec![format!("N{what}")]),
-                _ => Action::Answer(vec![ask.options[*what as usize % ask.options.len()].clone()]),
+                "name input" | "text input" => Action::AnswerTo {
+                    ask: ask.id.clone(),
+                    words: vec![format!("N{what}")],
+                },
+                _ => Action::AnswerTo {
+                    ask: ask.id.clone(),
+                    words: vec![ask.options[*what as usize % ask.options.len()].clone()],
+                },
             }
         } else if !open.is_empty() && *what % 7 != 0 {
             Action::TakeLink(open[*what as usize % open.len()].clone())

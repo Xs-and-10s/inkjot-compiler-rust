@@ -1,4 +1,4 @@
-//! Votes at a table: Links chosen together (`~ consensus`), a `{ballot}`
+//! Votes in a cohort: Links chosen together (`~ consensus`), a `{ballot}`
 //! for one of a list, and who sits next to whom.
 //!
 //! ```text
@@ -11,6 +11,12 @@
 //! **Consensus.** The Links of a group marked `~ consensus` are a vote among
 //! those the group is `for`. Taking one casts a vote for its target, and
 //! the voter goes on where it leads; nothing it says to do is done yet.
+//! A voter who comes back to the Links (`[[Change your mind->night]]`) may
+//! vote again: a vote for a target already chosen stands as it was, and
+//! one more than they may cast replaces their earliest. Each Link shows
+//! the voters who have chosen its target so far (`State`'s view:
+//! `consensus`), and whether the Linker seeing it is one; only those the
+//! group is for see the Links at all.
 //! When the turn ends, the votes cast count (all of them, or as many as
 //! came before a deadline; none, and nothing happens): the target most
 //! chosen wins, a tie going to the one chosen first. Then the effects of
@@ -24,7 +30,7 @@
 //! `for:`, and `ballot.done` holds; a tie is drawn by lot (`ties: draw`,
 //! and `ballot.drawn`).
 //!
-//! **Seats.** `relation seat: each guest ~ ring` sits the table in a ring,
+//! **Seats.** `relation seat: each guest ~ ring` sits the cohort in a ring,
 //! in the order they joined: `spreads 1 from heard to nearest(guest,
 //! where: …) ~ along seat` goes round it, to the next seat that fits.
 
@@ -64,37 +70,57 @@ impl Run {
         f(f(link, "with"), "target").as_str().map(str::to_string)
     }
 
-    /// May the pov vote with this Link: not for the same target twice, nor
-    /// more often than the consensus asks.
-    pub(super) fn may_vote(&self, link: &Value) -> bool {
-        let Some(key) = Self::consensus_of(link) else {
-            return true;
-        };
-        let mine: Vec<&Vote> = self
+    /// Who has chosen this offered Link's target in its consensus so far,
+    /// in the order they chose, and whether the pov is one of them. `None`
+    /// for a Link that is not a vote.
+    pub fn consensus_tally(&self, id: &str) -> Option<(Vec<String>, bool)> {
+        let link = self
+            .links
+            .iter()
+            .find(|l| f(l, "id").as_str() == Some(id))?;
+        let key = Self::consensus_of(link)?;
+        let target = Self::target_of(link);
+        let by: Vec<String> = self
             .votes
             .get(&key)
-            .map(|v| v.iter().filter(|v| v.voter == self.pov).collect())
+            .map(|votes| {
+                votes
+                    .iter()
+                    .filter(|v| Some(&v.target) == target.as_ref())
+                    .map(|v| v.voter.clone())
+                    .collect()
+            })
             .unwrap_or_default();
-        let target = Self::target_of(link);
-        mine.len() < Self::choices_each(link)
-            && !mine.iter().any(|v| Some(&v.target) == target.as_ref())
+        let mine = by.contains(&self.pov);
+        Some((by, mine))
     }
 
-    /// Cast the pov's vote. Whether they have chosen all they may, and go
-    /// on where the Link leads.
+    /// Cast the pov's vote: one for a target they have already chosen
+    /// stands as it was, and one more than they may cast replaces their
+    /// earliest. Whether they have chosen all they may, and go on where the
+    /// Link leads.
     pub(super) fn cast_vote(&mut self, link: &Value) -> bool {
         let Some(key) = Self::consensus_of(link) else {
             return true;
         };
+        let each = Self::choices_each(link);
         let target = Self::target_of(link).unwrap_or_default();
+        let pov = self.pov.clone();
         let votes = self.votes.entry(key).or_default();
-        votes.push(Vote {
-            voter: self.pov.clone(),
-            target,
-            link: link.clone(),
-        });
-        let mine = votes.iter().filter(|v| v.voter == self.pov).count();
-        mine >= Self::choices_each(link)
+        let again = votes.iter().any(|v| v.voter == pov && v.target == target);
+        if !again {
+            if votes.iter().filter(|v| v.voter == pov).count() >= each {
+                if let Some(i) = votes.iter().position(|v| v.voter == pov) {
+                    votes.remove(i);
+                }
+            }
+            votes.push(Vote {
+                voter: pov.clone(),
+                target,
+                link: link.clone(),
+            });
+        }
+        votes.iter().filter(|v| v.voter == pov).count() >= each
     }
 
     /// The turn is ending: every consensus counts the votes cast, and the
@@ -181,7 +207,7 @@ impl Run {
         Ok(false)
     }
 
-    /// `~ along seat`: is `relation` a ring the table sits in?
+    /// `~ along seat`: is `relation` a ring the cohort sits in?
     pub(super) fn is_ring(&self, relation: &str) -> bool {
         self.story.kind(relation) == Some("relation") && self.story.has_tag(relation, "ring")
     }

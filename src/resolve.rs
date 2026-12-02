@@ -66,7 +66,7 @@ pub const BUILTINS: &[&str] = &[
     "pov",
     "scenario",
     "accusation",
-    // `ballot.done`: the table's last `{ballot}`.
+    // `ballot.done`: the cohort's last `{ballot}`.
     "ballot",
     // What a Link with `~ at` was taken on, in its effects and its passage.
     "target",

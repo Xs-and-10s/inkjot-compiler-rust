@@ -44,6 +44,10 @@ pub(super) struct Paused {
 /// that has to make something up.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ask {
+    /// Which input this is, to answer it by: its `for:` as written
+    /// (`me.name`, `moderator`), else its kind (`note`, `accuse`). Two
+    /// inputs that would share one are told apart as `x`, `x#2`.
+    pub id: String,
     /// `name input`, `text input`, `choose input`, `ballot`, `note` or
     /// `accuse` (`docs/engine.md`, Asks).
     pub kind: String,
@@ -64,6 +68,59 @@ pub struct Ask {
     pub max: Option<usize>,
     /// For the jury: has the Linker being served voted?
     pub voted: bool,
+    /// Has the Linker being served answered it, here? An answered input
+    /// stays open, to be answered again (a name changed).
+    pub answered: bool,
+    /// What they answered it with, last.
+    pub value: Option<Vec<String>>,
+    /// For a ballot or the jury: whether the Linker being served has a
+    /// vote, and how many of those who do have cast one.
+    pub votes: Option<Votes>,
+}
+
+/// A ballot's or a jury's count, without saying who voted how.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Votes {
+    /// The Linker being served may vote.
+    pub voter: bool,
+    /// How many have voted.
+    pub cast: usize,
+    /// How many may.
+    pub of: usize,
+}
+
+/// The id an input is answered by: its `for:` as written (`moderator`,
+/// `me.name`), or else its kind.
+fn ask_key(input: &Value) -> String {
+    let kind = f(input, "insert").as_str().unwrap_or("");
+    match f(f(input, "args"), "for") {
+        Value::Str(s) => s.clone(),
+        v => match f(v, "get").as_arr() {
+            Some(path) => path
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join("."),
+            None => kind.to_string(),
+        },
+    }
+}
+
+/// Each open input's id, in order: `x`, then `x#2` for a second `x`.
+fn ask_ids(open: &[Value]) -> Vec<String> {
+    let mut seen: Vec<String> = Vec::new();
+    open.iter()
+        .map(|i| {
+            let key = ask_key(i);
+            let n = seen.iter().filter(|k| **k == key).count();
+            seen.push(key.clone());
+            if n == 0 {
+                key
+            } else {
+                format!("{key}#{}", n + 1)
+            }
+        })
+        .collect()
 }
 
 /// One Linker's ballot.
@@ -98,8 +155,9 @@ impl Run {
     /// Each open input, and what it may be answered with.
     pub fn asks(&mut self) -> R<Vec<Ask>> {
         let open = self.asking.clone();
+        let ids = ask_ids(&open);
         let mut out = Vec::new();
-        for input in open {
+        for (input, id) in open.into_iter().zip(ids) {
             let args = f(&input, "args").clone();
             let kind = f(&input, "insert").as_str().unwrap_or("").to_string();
             // A jury or ballot that has decided asks nothing more.
@@ -133,7 +191,31 @@ impl Run {
                 .iter()
                 .map(|m| self.known_label(m))
                 .collect::<R<_>>()?;
+            let votes = match kind.as_str() {
+                "ballot" | "accuse" => {
+                    let voters = self.jury(&args)?;
+                    let cast = if kind == "ballot" {
+                        voters
+                            .iter()
+                            .filter(|v| self.vals.contains_key(&format!("ballot.vote.{v}")))
+                            .count()
+                    } else {
+                        voters
+                            .iter()
+                            .filter(|v| self.ballots.contains_key(*v))
+                            .count()
+                    };
+                    Some(Votes {
+                        voter: voters.contains(&self.pov),
+                        cast,
+                        of: voters.len(),
+                    })
+                }
+                _ => None,
+            };
+            let value = self.answered.get(&id).cloned();
             out.push(Ask {
+                id,
                 kind,
                 prompt,
                 options,
@@ -143,6 +225,9 @@ impl Run {
                 length: f(&args, "length").as_u64().map(|n| n as usize),
                 max: f(&args, "max").as_u64().map(|n| n as usize),
                 voted,
+                answered: value.is_some(),
+                value,
+                votes,
             });
         }
         Ok(out)
@@ -328,16 +413,50 @@ impl Run {
         })
     }
 
-    /// Answer the first open input (not the jury): a name, or the words
-    /// chosen.
+    /// Answer the first open input not yet answered (not the jury), or the
+    /// first if all are: a name, or the words chosen.
     pub fn answer(&mut self, words: &[String]) -> R<()> {
+        self.answer_to(None, words)
+    }
+
+    /// Answer an open input by its id (`Ask::id`), or (`None`) the first
+    /// not yet answered.
+    pub fn answer_to(&mut self, ask: Option<&str>, words: &[String]) -> R<()> {
         self.begin_action();
-        let input = self
-            .asking
-            .iter()
-            .find(|i| f(i, "insert").as_str() != Some("accuse"))
-            .cloned()
-            .ok_or("nothing here is asking for an answer")?;
+        let open = self.asking.clone();
+        let ids = ask_ids(&open);
+        let answerable = |i: &Value| f(i, "insert").as_str() != Some("accuse");
+        let found = match ask {
+            Some(want) => open
+                .iter()
+                .zip(&ids)
+                .find(|(i, id)| *id == want && answerable(i))
+                .ok_or_else(|| format!("nothing here is asking `{want}`"))?,
+            None => open
+                .iter()
+                .zip(&ids)
+                .filter(|(i, _)| answerable(i))
+                .find(|(_, id)| !self.answered.contains_key(*id))
+                .or_else(|| open.iter().zip(&ids).find(|(i, _)| answerable(i)))
+                .ok_or("nothing here is asking for an answer")?,
+        };
+        let (input, id) = (found.0.clone(), found.1.clone());
+        // Kept first: an answer that lets the arrival carry on clears it
+        // with the rest, as a new passage begins.
+        let before = self.answered.insert(id.clone(), words.to_vec());
+        let done = self.answer_input(&input, words);
+        if done.is_err() {
+            match before {
+                Some(b) => self.answered.insert(id, b),
+                None => self.answered.remove(&id),
+            };
+        }
+        done
+    }
+
+    /// Answer this input.
+    fn answer_input(&mut self, input: &Value, words: &[String]) -> R<()> {
+        let input = input.clone();
         let args = f(&input, "args").clone();
         if f(&input, "insert").as_str() == Some("ballot") {
             return self.ballot_vote(&args, words);

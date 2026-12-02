@@ -271,7 +271,8 @@ given: set guest_5.name: "Eve"
 as: guest_1
 do: "Mark Cas"
 expect at: marking
-expect no link: "Mark Cas"
+do: "Mark Cas"
+expect at: marking
 do: "Mark Dot"
 expect at: marking:done
 as: guest_2

@@ -60,6 +60,7 @@ pub(super) struct Snapshot {
     holder: BTreeMap<String, String>,
     lists: BTreeMap<String, Vec<Entry>>,
     visits: BTreeMap<String, u32>,
+    seat_visits: BTreeMap<(String, String), u32>,
     once: BTreeSet<String>,
     place: BTreeMap<String, String>,
     pub(super) at: BTreeMap<String, String>,
@@ -114,6 +115,7 @@ impl Run {
             holder: self.holder.clone(),
             lists: self.lists.clone(),
             visits: self.visits.clone(),
+            seat_visits: self.seat_visits.clone(),
             once: self.once.clone(),
             place: self.place.clone(),
             at: self.at.clone(),
@@ -135,6 +137,7 @@ impl Run {
         self.holder = s.holder;
         self.lists = s.lists;
         self.visits = s.visits;
+        self.seat_visits = s.seat_visits;
         self.once = s.once;
         self.place = s.place;
         self.at = s.at;
@@ -549,6 +552,7 @@ impl Run {
     fn resume(&mut self) -> R<()> {
         let at = self.here().to_string();
         self.asking.clear();
+        self.answered.clear();
         self.locals.clear();
         self.parent_lets(&at)?;
         self.lets_of(&at)?;
