@@ -620,6 +620,22 @@ its passage. `{present linker}` is the name of whoever is reading.
 
 `max(a, b, …)` and `min(…)` are the largest and smallest.
 
+## Chosen before the start
+
+```text
+state moderator: engine ~ of moderators ~ chosen before start ~ needs platform for monkeypaw
+character storyteller: "the Storyteller" ~ selectable ~ when moderator == storyteller ~ needed
+```
+
+A value `~ chosen before start` is a lobby's to ask, once, for the whole
+reading: one of its `~ of` list's entries (or kind's things), its declared
+value unless chosen. Nothing in the story asks it. `~ needs platform for`
+names the options the platform must provide for (MonkeyPaw, who writes
+each morning fresh), so a lobby that cannot hides them. A character's `~
+when` says when a Linker may play it, worked out with the settings before
+anyone is seated; `~ needed` says someone must, whenever it holds. (In a
+test, `given: set moderator: storyteller`.)
+
 ## Votes in a cohort
 
 A **cohort** is the Linkers playing together (`mode: cohort`); a `table`

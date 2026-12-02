@@ -77,9 +77,17 @@ one indexed story.
 none), `cohort` (`cohort: 5..=12` as `(5, Some(12))`: how many a cohort
 seats; else none). `selectable` lists a kind `~ one per linker` (`guest`),
 not the seats made of it (`guest_1` …); `one_per_linker` names those kinds.
+`settings`: the values a lobby chooses before the start (`state moderator:
+engine ~ of moderators ~ chosen before start`), each `Setting { name,
+options, labels, default, needs_platform }`: the `~ of` list's entries
+and their names, the declared value, and the options the platform must
+provide for (`~ needs platform for monkeypaw`), which a lobby that cannot
+hides.
 
 **`Start`**: `nib` (a Nib to start at), `pov` (a character from `povs` or
-`selectable`), `hints` (offer hints; a Linker may turn them off), `seats`
+`selectable`), `hints` (offer hints; a Linker may turn them off), `settings`
+(the lobby's choices, by name: `{"moderator": "storyteller"}`; each must be
+one of `Meta::settings`' options, and the rest stay as declared), `seats`
 (a cohort: the character each Linker plays, `guest` for a character `~ one
 per linker`; empty for one Linker).
 
@@ -391,7 +399,10 @@ readings.
 `Start { seats: vec!["guest"; 7], .. }` seats a cohort of seven Linkers
 at Ex 7's gathering, each a seat of `guest` (`guest_1` to `guest_7`), refused if the
 Inklink's `cohort:` does not allow that many or a seat is no one a Linker
-may play. Then:
+may play. The lobby's `settings` are set first; then a character with a
+`~ when` may be played only when it holds (Ex 7's Storyteller, `~ when
+moderator == storyteller`), and one also `~ needed` must be, whenever it
+holds. Then:
 
 - Every action is someone's: `Action::As { seat, action }`. A bare action
   is refused (`not_offered`), except `Wait`, which is the cohort's.
@@ -411,6 +422,8 @@ may play. Then:
   plays them, every seat seeing what it saw.
 
 In Elixir: `start(inklink, seed, %{seats: List.duplicate("guest", 7)})`,
+or with a Storyteller, `start(inklink, seed, %{seats: ["storyteller" | guests],
+settings: %{moderator: "storyteller"}})`;
 `act(state, {:as, "guest_2", {:take_link, id}})`, `view(state, "guest_2")`
 (`{:ok, view}` or `{:error, :no_seat}`), `seats(state)`.
 

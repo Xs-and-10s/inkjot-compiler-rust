@@ -35,7 +35,8 @@ defmodule Inkjot.Engine do
           optional(:nib) => String.t(),
           optional(:pov) => String.t(),
           optional(:hints) => boolean(),
-          optional(:seats) => [String.t()]
+          optional(:seats) => [String.t()],
+          optional(:settings) => %{(atom() | String.t()) => String.t()}
         }
   @type action ::
           {:take_link, String.t()}

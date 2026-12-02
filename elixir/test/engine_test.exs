@@ -424,31 +424,39 @@ defmodule Inkjot.EngineTest do
     assert Engine.view(again, "guest_4") == Engine.view(drawn, "guest_4")
   end
 
-  test "two asks answered by id, the lobby's kinds, and a vote with no how" do
+  test "the lobby: kinds, settings chosen before the start, a vote with no how" do
     {:ok, ir} = Engine.build(File.read!("examples/drafts/ex7-mafia.twee"))
     {:ok, inklink} = Engine.load(ir)
-    assert %{selectable: selectable, one_per_linker: ["guest"]} = Engine.meta(inklink)
+
+    assert %{selectable: selectable, one_per_linker: ["guest"], settings: [setting]} =
+             Engine.meta(inklink)
+
     assert "guest" in selectable
     refute "guest_1" in selectable
-    start = %{seats: List.duplicate("guest", 5)}
+
+    assert %{
+             name: "moderator",
+             options: ["engine", "monkeypaw", "storyteller"],
+             default: "engine",
+             needs_platform: ["monkeypaw"]
+           } = setting
+
+    seats = ["storyteller" | List.duplicate("guest", 5)]
+    assert {:error, {:story_error, _, _}} = Engine.start(inklink, 1, %{seats: seats})
+    start = %{seats: seats, settings: %{moderator: "storyteller"}}
     {:ok, state} = Engine.start(inklink, 1, start)
     {:ok, view} = Engine.view(state, "guest_1")
-    assert [%{id: "me.name", answered: false}, %{id: "moderator", votes: nil}] = view.asks
+    assert [%{id: "me.name", answered: false, votes: nil}] = view.asks
 
-    {:ok, state} = Engine.act(state, {:as, "guest_1", {:answer, "moderator", ["engine"]}})
-    {:ok, state} = Engine.act(state, {:as, "guest_1", {:answer, ["Ann"]}})
+    {:ok, state} = Engine.act(state, {:as, "guest_1", {:answer, "me.name", ["Ann"]}})
     {:ok, view} = Engine.view(state, "guest_1")
-
-    assert [%{answered: true, value: ["Ann"]}, %{answered: true, value: ["engine"]}] =
-             view.asks
-
-    assert [_, {:as, "guest_1", {:answer, ["Ann"]}}] = Engine.actions(state)
-    assert {:as, "guest_1", {:answer, "moderator", ["engine"]}} = hd(Engine.actions(state))
+    assert [%{answered: true, value: ["Ann"]}] = view.asks
+    assert [{:as, "guest_1", {:answer, "me.name", ["Ann"]}}] = Engine.actions(state)
     {:ok, again} = Engine.replay(inklink, 1, start, Engine.actions(state))
     assert Engine.view(again, "guest_1") == Engine.view(state, "guest_1")
 
-    # A jury with no methods takes `nil` for how, as `""`; with nothing
-    # asking, it is refused rather than raised.
+    # A jury with no methods takes `nil` for how; with nothing asking, it
+    # is refused rather than raised.
     assert {:error, {:not_asking, _, _}} =
              Engine.act(state, {:as, "guest_1", {:vote, "guest_2", nil, []}})
   end

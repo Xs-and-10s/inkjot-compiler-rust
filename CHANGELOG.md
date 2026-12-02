@@ -6,6 +6,18 @@ For the platform's third handoff (`docs/platform/handoff-3.md`).
 `ENGINE_VERSION` is 2: cohort readings read differently (solo ones do
 not). The IR is unchanged apart from what new words add.
 
+### Chosen before the start
+
+- `state moderator: engine ~ of moderators ~ chosen before start`: a value
+  a lobby chooses, listed in `meta.settings` (options, labels, default)
+  and set by `Start::settings` (the NIF's `%{settings: %{moderator:
+  "storyteller"}}`). `~ needs platform for monkeypaw` marks the options
+  the platform must provide for.
+- A character's `~ when` decides whether it may be seated, with the
+  settings applied; `~ needed` makes a cohort seat one whenever it holds.
+- Ex 7: how the game is told is a lobby setting; the gathering asks only
+  for names; a Storyteller sits only when chosen, and must then.
+
 ### Playing together
 
 - Asks have an `id` (their `for:` as written, else their kind), and

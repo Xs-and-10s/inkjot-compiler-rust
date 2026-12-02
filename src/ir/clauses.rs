@@ -108,6 +108,14 @@ const PATTERNS: &[Pattern] = &[
     p(&["weight"], "weight", Shape::Token),
     p(&["of"], "of", Shape::Token),
     p(&["survives"], "survives", Shape::Token),
+    // A lobby setting: `state moderator: engine ~ of moderators ~ chosen
+    // before start ~ needs platform for monkeypaw`.
+    p(
+        &["chosen", "before", "start"],
+        "chosen_before_start",
+        Shape::Flag,
+    ),
+    p(&["needs", "platform", "for"], "needs_platform", Shape::Ids),
     // Conditions.
     p(&["when"], "when", Shape::Expr),
     p(&["hidden", "until"], "hidden_until", Shape::Expr),

@@ -73,7 +73,7 @@ character guest: "a guest" ~ selectable ~ custom ~ one per linker ~ pronouns cho
 ~ state method: kill
 ~ state swapped: no
 character storyteller: "the Storyteller" ~ selectable ~ custom ~ sees all
-~ when moderator == storyteller
+~ when moderator == storyteller ~ needed
 relation seat: each guest ~ ring ~ in order joined
 
 npc lamplighter: "the Lamplighter" ~ voice
@@ -120,7 +120,12 @@ alone; your own suspicions are yours, written by hand.
 knowledge findings ~ per character ~ learned
 knowledge suspicions ~ per linker ~ manual
 
-state moderator: engine ~ of moderator
+(((
+How the game is told is chosen in the lobby, before anyone sits down:
+only then can a Storyteller be seated. MonkeyPaw tells each morning fresh,
+which the platform must write; a lobby that cannot offer it hides it.
+)))
+state moderator: engine ~ of moderators ~ chosen before start ~ needs platform for monkeypaw
 list moderators: "how the game is told" ~ holds engine: "the Lamplighter (the engine)", monkeypaw: "MonkeyPaw, fresh each morning", storyteller: "a Storyteller at the table"
 state syndicate: nobody ~ of syndicate
 state victim: nobody ~ of guest
@@ -267,14 +272,12 @@ measure returned: returned
 
 :: gathering [prologue]
 (((
-The lobby. Each Linker writes a name; the table chooses how the game is
-told; the syndicate is drawn and announced, and only then are the cards
+The gathering. Each Linker writes a name (how the game is told was chosen
+in the lobby); the syndicate is drawn and announced, and only then are the cards
 dealt. The draw is random among all ten, unless more than half the table
 asks for a special syndicate: then the table votes for one of the four.
 )))
 {name input for: me.name, max: 24}
-
-{choose input for: moderator, from: moderators, length: 1}
 
 The lamps are lit. Somebody passes round a bottle. Somebody else says *all right, all right, who’s telling it*, and nobody wants to, and so it is decided.
 
