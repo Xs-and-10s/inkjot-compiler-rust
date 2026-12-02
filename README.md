@@ -5,7 +5,7 @@ choice-based work: a story, a game, or something between. Inkjot keeps the
 standard Twee 3 container (`:: passage [tags]`) and defines its own language for
 what goes inside a passage.
 
-This compiler is **Inkjot v0.6.2**, released 29 Nov 2026 (see
+This compiler is **Inkjot v0.6.3**, released 2 Dec 2026 (see
 [`docs/status.md`](docs/status.md) and [`CHANGELOG.md`](CHANGELOG.md)).
 `inkjot migrate` rewrites a v0.5 source for it.
 

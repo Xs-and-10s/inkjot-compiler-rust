@@ -276,7 +276,12 @@ fn pattern(s: &Stmt, rest: &str) -> Value {
 fn retell(rest: &str, clauses: &[Clause]) -> Value {
     let value = rest.trim_start_matches(':').trim();
     if value.starts_with('"') {
-        return Value::obj([("retell", quoted_styled(value).unwrap_or(Value::str(value)))]);
+        // `retell: "…" ~ once`: told the first time only.
+        let line = quoted_styled(value).unwrap_or(Value::str(value));
+        if clauses.iter().any(|c| c.text.trim() == "once") {
+            return Value::obj([("retell", line), ("once", Value::Bool(true))]);
+        }
+        return Value::obj([("retell", line)]);
     }
     let options: Vec<&str> = std::iter::once(value)
         .chain(clauses.iter().map(|c| c.text.as_str()))

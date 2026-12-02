@@ -1305,21 +1305,29 @@ retell: past tense ~ third person ~ by turn
 happens, rendered then (`{me}`, names and pronouns as they are at that
 moment), with the turn and the room it happened in. The retelling is the
 Linker's, not the world's: a rewind or a death's fall-back does not take
-lines away; it marks them undone.
+lines away; it marks them undone. `retell: "…" ~ once` is told the first
+time only: an act taken again (Roland climbing out of the pit) adds
+nothing more, unless a death or a rewind undid the first.
 
 **`{retold}`** tells the lines in order, as the `[retell]` passage's own
 `retell:` says:
 
 - `by turn`: the lines of one turn are one paragraph.
 - `one chapter per room, on first visit`: the first line told in a room
-  comes under a heading, the room's name.
+  comes under a heading, the room's name. A chapter begins only with a
+  line that stands: a room where all that happened was undone has no
+  chapter, so its fold runs together with the folds before and after it,
+  and a fold in a room whose chapter begins after it goes under that
+  heading.
 - `fold deaths into "Again, and again."`: each run of lines a death undid
   (a checkpoint caught it) is told as that one line. Without it, and
   always for what a rewind took back, undone lines are left out.
 
 `past tense`, `third person`, `merge walk` and `skip examine when nothing
-learned` are about lines for acts with no `retell:` of their own; the
-platform writes those, and the interpreter keeps the options for it.
+learned` are about lines for acts with no `retell:` of their own. Nothing
+writes those yet: the options are kept, in the IR, for a writer the
+platform may add (as with Ex 7's MonkeyPaw), and until then only the
+Inker's own `retell:` lines are told.
 `inkjot check` refuses any other. The engine's `State::retelling()` is the
 same paragraphs, for a page after the ending.
 

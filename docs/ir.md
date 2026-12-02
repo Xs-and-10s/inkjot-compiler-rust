@@ -5,9 +5,9 @@ A runtime reads that file and never parses Inkjot itself.
 
 This describes IR format version `"3"`, for Inkjot v0.6. **It is frozen
 with v0.6.0** (28 Nov 2026): what v0.6.0 produces is what is written here.
-A v0.6.x release only fixes bugs; anything new waits for v0.7, as an
-optional field within version 3 if it can be, or as version 4 if it
-cannot. What changed from version 2 is at the end. The three files
+A v0.6.x release adds only optional fields the platform asked for (listed
+at the end); anything else waits for v0.7, as an optional field within
+version 3 if it can be, or as version 4 if it cannot. What changed from version 2 is at the end. The three files
 under `examples/ir/` are the compiler's real output for the three examples,
 and a test keeps them current.
 
@@ -382,6 +382,9 @@ Milestone 19, the page. Only fields were added, so version 3 stands:
   unary `{"top": expr}` (`top of x`); `my x` lowered as `me.x`; a `list`
   insert's `of_each` (`{list hand of each guest}`); the insert `present
   linker`; the functions `max` and `min`.
+- v0.6.3 (handoff 3), optional fields within version 3: `{"retell":
+  text, "once": true}`; on a `state` declaration `chosen_before_start`
+  (bool) and `needs_platform` (ids); the tag `needed` on a character.
 - Milestone 24b, v0.6.0: version 3 frozen (see the top of this file).
 - Milestone 24a: the statement `{"retell": text}`, a line of the
   retelling, and `{"retelling": {"options": [...], "by_turn": bool,

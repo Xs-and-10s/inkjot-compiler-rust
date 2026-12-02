@@ -110,16 +110,16 @@
     {"declare": "place", "id": "scriptorium", "label": "the Scriptorium"},
     {"declare": "place", "id": "well", "label": "the Well of the Eye"},
     {"declare": "place", "id": "armory", "label": "the Broken Armory"},
-    {"declare": "place", "id": "oubliette", "label": "the oubliette"},
+    {"declare": "place", "id": "oubliette", "label": "the Oubliette"},
     {"declare": "place", "id": "ossuary", "label": "the Ossuary"},
-    {"declare": "place", "id": "chapel", "label": "the defiled chapel"},
+    {"declare": "place", "id": "chapel", "label": "the Defiled Chapel"},
     {
       "declare": "place",
       "id": "threshold",
-      "label": "the threshold",
+      "label": "the Threshold",
       "tags": ["checkpoint"]
     },
-    {"declare": "place", "id": "sanctum", "label": "the Host’s sanctum"},
+    {"declare": "place", "id": "sanctum", "label": "the Host’s Sanctum"},
     {
       "declare": "state",
       "id": "grate_up",
@@ -2513,7 +2513,7 @@
             "when": null
           }
         },
-        {"retell": "Roland climbed the knight’s chain out of the pit, and for once said nothing clever."}
+        {"retell": "Roland climbed the knight’s chain out of the pit, and for once said nothing clever.", "once": true}
       ],
       "body": [
         {

@@ -68,6 +68,8 @@ impl ToldKind {
 /// One line of the retelling.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Retold {
+    /// The line as written, to know it again (`~ once`).
+    pub key: String,
     pub turn: u32,
     pub room: String,
     pub text: String,
@@ -77,11 +79,22 @@ pub(super) struct Retold {
 }
 
 impl Run {
-    /// `retell: "…"`: a line, kept now.
-    pub(super) fn retell_line(&mut self, text: &Value) -> R<()> {
+    /// `retell: "…"`: a line, kept now. `~ once`: not if it stands
+    /// already; one a death or a rewind undid lets it be told again.
+    pub(super) fn retell_line(&mut self, text: &Value, once: bool) -> R<()> {
+        let key = text.to_string();
+        if once
+            && self
+                .retold
+                .iter()
+                .any(|l| l.key == key && l.undone.is_none())
+        {
+            return Ok(());
+        }
         let text = self.text_of(text)?;
         let room = super::place_of(&self.location(&self.pov.clone())).to_string();
         self.retold.push(Retold {
+            key,
             turn: self.chronon,
             room,
             text,
@@ -127,6 +140,8 @@ impl Run {
         // The paragraph being gathered, and the turn it is of.
         let mut para: Option<(u32, String)> = None;
         let mut folded = false;
+        // A fold waiting to know whether its room's chapter begins.
+        let mut held: Option<String> = None;
         let flush = |out: &mut Vec<Told>, para: &mut Option<(u32, String)>| {
             if let Some((_, text)) = para.take() {
                 out.push(Told {
@@ -146,25 +161,44 @@ impl Run {
             if !shown {
                 continue;
             }
-            if chapters && !line.room.is_empty() && !rooms.contains(&line.room) {
+            let new_room = chapters && !line.room.is_empty() && !rooms.contains(&line.room);
+            let folded_line = Told {
+                kind: ToldKind::Folded,
+                text: fold.clone().unwrap_or_default(),
+            };
+            if line.undone == Some(true) {
+                // A fold in a room with no chapter yet waits: if something
+                // is told there next, the chapter begins and the fold goes
+                // under it; if not, it has no chapter, and runs together
+                // with the folds after it.
+                if !folded {
+                    flush(&mut out, &mut para);
+                    folded = true;
+                    if new_room {
+                        held = Some(line.room.clone());
+                    } else {
+                        out.push(folded_line);
+                    }
+                }
+                continue;
+            }
+            if new_room {
                 flush(&mut out, &mut para);
+                let under = held.as_ref() == Some(&line.room);
+                if held.take().is_some() && !under {
+                    out.push(folded_line.clone());
+                }
                 rooms.push(line.room.clone());
                 out.push(Told {
                     kind: ToldKind::Chapter,
                     text: heading(&self.label(&line.room)),
                 });
-                folded = false;
-            }
-            if line.undone == Some(true) {
-                if !folded {
-                    flush(&mut out, &mut para);
-                    out.push(Told {
-                        kind: ToldKind::Folded,
-                        text: fold.clone().unwrap_or_default(),
-                    });
-                    folded = true;
+                if under {
+                    out.push(folded_line);
                 }
-                continue;
+            } else if held.take().is_some() {
+                flush(&mut out, &mut para);
+                out.push(folded_line);
             }
             folded = false;
             match para.as_mut() {
@@ -179,6 +213,12 @@ impl Run {
             }
         }
         flush(&mut out, &mut para);
+        if held.is_some() {
+            out.push(Told {
+                kind: ToldKind::Folded,
+                text: fold.unwrap_or_default(),
+            });
+        }
         out
     }
 }

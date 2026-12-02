@@ -1,10 +1,22 @@
 # Changelog
 
-## 0.6.3 (unreleased)
+## 0.6.3 (2 Dec 2026)
 
 For the platform's third handoff (`docs/platform/handoff-3.md`).
 `ENGINE_VERSION` is 2: cohort readings read differently (solo ones do
 not). The IR is unchanged apart from what new words add.
+
+### The retelling
+
+- `retell: "…" ~ once`: told the first time only. Ex 2's chain-climb has
+  it.
+- A chapter begins only with a line that stands: a room where everything
+  was undone by a death gets no heading, and the folds of such rooms in a
+  row are one.
+- Ex 2's rooms are all capitalised (the Oubliette, the Defiled Chapel,
+  the Threshold, the Host’s Sanctum).
+- run.md: the `[retell]` options for lines nobody wrote wait on a writer
+  the platform may add.
 
 ### Chosen before the start
 

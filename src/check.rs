@@ -1426,7 +1426,21 @@ impl Checker {
             "hint" => self.strings(value, line, vcol),
             // `retell: "Eldric pulled the ring out."`, or `retell: past
             // tense ~ by turn …` in a `[retell]` passage.
-            "retell" if value.starts_with('"') => self.strings(value, line, vcol),
+            "retell" if value.starts_with('"') => {
+                self.strings(value, line, vcol);
+                for c in &s.clauses[1..] {
+                    if c.text.trim() != "once" {
+                        self.err(
+                            c.line,
+                            c.col,
+                            format!(
+                                "`{}`: a line of the retelling takes only `~ once`",
+                                c.text.trim()
+                            ),
+                        );
+                    }
+                }
+            }
             "retell" => {
                 let options = std::iter::once((value, line, vcol)).chain(
                     s.clauses[1..]

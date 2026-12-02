@@ -221,3 +221,99 @@ fn the_engine_tells_each_part_with_its_kind() {
         .unwrap();
     assert_eq!(again.retelling_told(), state.retelling_told());
 }
+
+/// Handoff 3: an act taken again tells its `~ once` line only the first
+/// time; and a room where all that happened was undone by a death gets no
+/// chapter, only the fold.
+#[test]
+fn once_and_no_chapter_holds_only_a_fold() {
+    use inkjot::engine::{Inklink, Start, State, ToldKind};
+    let src = CELLAR
+        .replace(
+            "retell: \"She sang, to keep her nerve.\"",
+            "retell: \"She sang, to keep her nerve.\" ~ once",
+        )
+        .replace(
+            "place cellar: \"the cellar\"",
+            "place cellar: \"the cellar\"\nplace pit: \"the pit\"\nway drop: cellar - pit",
+        )
+        .replace("checkpoint below ~ on death", "checkpoint above ~ on death")
+        .replace(
+            ":: cellar\ncheckpoint below\n--",
+            ":: cellar\n--",
+        )
+        .replace(
+            ":: hall\nThe hall.",
+            ":: hall\ncheckpoint above\n--\nThe hall.",
+        )
+        .replace(
+            "> [[Remember->retelling]]",
+            "> [[Jump->pit]]\n> [[Remember->retelling]]\n\n:: pit\nretell: \"She jumped into the pit.\"\nkill me\n--\nToo deep.",
+        );
+    assert_eq!(errors(&src), Vec::<String>::new());
+    let ir = inkjot::build(&src).unwrap();
+    let inklink = Inklink::load(&ir.to_string()).unwrap();
+    let take = |state: &State, label: &str| -> State {
+        let id = state
+            .view()
+            .links
+            .iter()
+            .find(|l| l.label.plain() == label)
+            .unwrap_or_else(|| panic!("no `{label}` at {}", state.view().nib))
+            .id
+            .clone();
+        state.take_link(&id).unwrap()
+    };
+    let parts = |s: &State| -> Vec<(ToldKind, String)> {
+        s.retelling_told()
+            .into_iter()
+            .map(|t| (t.kind, t.text))
+            .collect()
+    };
+    // Sung twice, told once.
+    let mut s = inklink.start(1, &Start::default()).unwrap();
+    for label in ["Sing", "Sing"] {
+        s = take(&s, label);
+    }
+    assert_eq!(
+        parts(&s),
+        [
+            (ToldKind::Chapter, "The hall".to_string()),
+            (
+                ToldKind::Paragraph,
+                "She sang, to keep her nerve.".to_string()
+            ),
+        ]
+    );
+    // Down, and into the pit: a death, back to the hall. The pit holds
+    // nothing that stands, so it has no chapter: its fold comes before
+    // the hall's, which begins with what is told there.
+    let mut s = inklink.start(1, &Start::default()).unwrap();
+    for label in ["Go down", "Jump"] {
+        s = take(&s, label);
+    }
+    assert_eq!(s.view().nib, "hall");
+    s = take(&s, "Light a candle");
+    assert_eq!(
+        parts(&s),
+        [
+            (ToldKind::Folded, "Again, and again.".to_string()),
+            (ToldKind::Chapter, "The hall".to_string()),
+            (
+                ToldKind::Paragraph,
+                "Ann lit a candle in the hall.".to_string()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_line_takes_only_once() {
+    let bad = CELLAR.replace(
+        "retell: \"She sang, to keep her nerve.\"",
+        "retell: \"She sang, to keep her nerve.\" ~ twice",
+    );
+    assert!(errors(&bad)
+        .iter()
+        .any(|e| e.contains("takes only `~ once`")));
+}
