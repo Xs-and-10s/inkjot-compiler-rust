@@ -434,6 +434,8 @@ defmodule Inkjot.EngineTest do
     assert "guest" in selectable
     refute "guest_1" in selectable
 
+    assert [%{id: "table", label: "the table"} | _] = Engine.meta(inklink).talk
+
     assert %{
              name: "moderator",
              options: ["engine", "monkeypaw", "storyteller"],
@@ -449,6 +451,9 @@ defmodule Inkjot.EngineTest do
     {:ok, state} = Engine.start(inklink, 1, start)
     {:ok, view} = Engine.view(state, "guest_1")
     assert [%{id: "me.name", answered: false, votes: nil}] = view.asks
+    assert [%{id: "table", open: false, speaks: true, as: _}] = view.talk
+    {:ok, view} = Engine.view(state, "storyteller")
+    assert length(view.talk) == 3
 
     {:ok, state} = Engine.act(state, {:as, "guest_1", {:answer, "me.name", ["Ann"]}})
     {:ok, view} = Engine.view(state, "guest_1")

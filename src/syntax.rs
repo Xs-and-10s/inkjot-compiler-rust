@@ -28,6 +28,9 @@ pub(crate) const DECLS: &[&str] = &[
     "threat",
     "deck",
     "pile",
+    // `talk table: "the table" ~ open when phase == day ~ spoken by … ~
+    // heard by cohort`: who may talk, to whom, and when.
+    "talk",
     "place",
     "spot",
     "way",

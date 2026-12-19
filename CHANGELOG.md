@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.4 (unreleased)
+## 0.6.4 (19 Dec 2026)
 
 For the platform's fourth handoff (`docs/platform/handoff-4.md`).
 
@@ -19,6 +19,18 @@ For the platform's fourth handoff (`docs/platform/handoff-4.md`).
 - A setting has a `label` (its `~ of` list's own name: "how the game is
   told"), and `opens`: for each option, the seats whose `~ when` it makes
   hold (`storyteller` opens `storyteller`).
+
+### Talk among a cohort
+
+- `talk table: "the table" ~ open when clock.phase == day ~ spoken by
+  all(guest, where: it.alive) ~ heard by cohort`: who may talk, to whom,
+  and when. `meta.talk` lists the channels; each seat's view has `talk:
+  [%{id, label, open, speaks, as}]` for the channels it hears, `as` the
+  face it shows. A character `~ sees all` hears every channel. The
+  messages stay the platform's.
+- Ex 7 talks at the table by day (the dead listen), and its syndicate and
+  cult among themselves at night; the Storyteller hears it all.
+- `inkjot check` refuses a channel named like anything else.
 
 ## 0.6.3 (2 Dec 2026)
 

@@ -47,7 +47,8 @@ use std::sync::Arc;
 
 use crate::json::{self, Value};
 pub use crate::run::{
-    Ask, Edge, Item, Node, Para, Pause, Quote, Span, Speech, StoryMap, Told, ToldKind, Votes, BAR,
+    Ask, Edge, Item, Node, Para, Pause, Quote, Span, Speech, StoryMap, Talk, Told, ToldKind, Votes,
+    BAR,
 };
 use crate::run::{Run, Story};
 
@@ -180,6 +181,17 @@ pub struct Meta {
     /// moderator: engine ~ of moderators ~ chosen before start`), in source
     /// order. `Start::settings` sets them.
     pub settings: Vec<Setting>,
+    /// The `talk` channels, in source order, for a lobby to describe
+    /// before play: each one's id and name.
+    pub talk: Vec<Channel>,
+}
+
+/// A `talk` channel, as `Meta` lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Channel {
+    pub id: String,
+    /// Its name: "the table".
+    pub label: String,
 }
 
 /// A value chosen before a reading starts, for a lobby to ask.
@@ -280,6 +292,14 @@ impl Inklink {
                 inquests: inquests(ir).filter(|_| story.has_forks()),
                 cohort: story.cohort_range(),
                 settings,
+                talk: story
+                    .talk_channels()
+                    .iter()
+                    .map(|id| Channel {
+                        id: id.clone(),
+                        label: story.field(id, "label").as_str().unwrap_or(id).to_string(),
+                    })
+                    .collect(),
             };
             Ok(Inklink {
                 story,
@@ -721,6 +741,11 @@ pub struct View {
     pub links: Vec<Link>,
     /// The inputs open, and what they accept.
     pub asks: Vec<Ask>,
+    /// The `talk` channels the Linker served hears, in source order: each
+    /// open or not now, whether they may speak in it, and the name their
+    /// words appear under (the face they show). The messages are the
+    /// platform's.
+    pub talk: Vec<Talk>,
     /// Nothing is offered and nothing asked: the reading is over.
     pub over: bool,
 }
@@ -1082,6 +1107,7 @@ fn see(run: &mut Run) -> Result<View, String> {
         })
         .collect();
     let asks = run.asks()?;
+    let talk = run.talk_all()?;
     let nib = run.here().to_string();
     let over = links.is_empty() && asks.is_empty() && !run.waiting();
     Ok(View {
@@ -1093,6 +1119,7 @@ fn see(run: &mut Run) -> Result<View, String> {
         text,
         links,
         asks,
+        talk,
         over,
     })
 }

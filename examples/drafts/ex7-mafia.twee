@@ -53,6 +53,17 @@ cohort: 5..=12 ~ best 7..=10
 start: gathering
 clock: 0.. ~ shown as "turn"
 period phase: night 1, day 1
+(((
+Who may talk, to whom, and when. The messages are the platform's: the
+story says only who reads and writes each channel. The living talk at the
+table by day, and the dead fall silent but go on listening; a syndicate,
+and a cult, talk among themselves at night. The Storyteller (`~ sees
+all`) hears every channel. Words appear under the face a seat shows, so a
+Doppelgänger talks as whom it wears.
+)))
+talk table: "the table" ~ open when clock.phase == day ~ spoken by all(guest, where: it.alive) ~ heard by cohort
+talk syndicate_talk: "the syndicate, at night" ~ open when clock.phase == night ~ spoken by all(guest, where: it.alive and it.team == mafia) ~ heard by all(guest, where: it.team == mafia)
+talk cult_talk: "the cult, at night" ~ open when clock.phase == night ~ spoken by all(guest, where: it.alive and it.team == cult) ~ heard by all(guest, where: it.team == cult)
 narration: second person
 
 (((

@@ -22,6 +22,7 @@ mod prose;
 mod reach;
 mod retell;
 mod senses;
+mod talk;
 pub mod test;
 mod time;
 mod timers;
@@ -39,6 +40,7 @@ pub use inputs::{Ask, Votes};
 pub use map::{Edge, Node, StoryMap};
 pub use prose::{Item, Para, Pause, Quote, Span, Speech, BAR};
 pub use retell::{Told, ToldKind};
+pub use talk::Talk;
 pub use value::V;
 
 /// An interpreter result. The error says what went wrong in plain words.
@@ -86,6 +88,8 @@ pub struct Story {
     checkpoints: Vec<Value>,
     /// `measure name: expression`, in order: reported when a reading ends.
     measures: Vec<(String, Value)>,
+    /// `talk table: …`: the channels, in the order the source has them.
+    talk: Vec<String>,
     /// The config's `let`s and `get`s, in order: in scope in every passage.
     config_lets: Vec<Value>,
     /// The `rewind:` setting, if the Inklink has one.
@@ -245,6 +249,7 @@ impl Story {
             defaults: BTreeMap::new(),
             checkpoints: Vec::new(),
             measures: Vec::new(),
+            talk: Vec::new(),
             config_lets: Vec::new(),
             rewind: None,
             shows_ballots: false,
@@ -459,6 +464,9 @@ impl Story {
                     home: home.map(str::to_string),
                 };
                 self.decls.insert(id.to_string(), decl);
+                if kind == "talk" && !self.talk.contains(&id.to_string()) {
+                    self.talk.push(id.to_string());
+                }
                 // `item stave: … ~ count 4`: four staves, each an item of its
                 // own, `stave#1` to `stave#4`, each `of` stave.
                 let count = f(s, "count").as_u64().unwrap_or(1);
@@ -624,6 +632,11 @@ impl Story {
     }
 
     /// Does the Inklink declare any `measure`?
+    /// The `talk` channels, in source order.
+    pub fn talk_channels(&self) -> &[String] {
+        &self.talk
+    }
+
     pub fn has_measures(&self) -> bool {
         !self.measures.is_empty()
     }

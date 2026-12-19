@@ -127,6 +127,18 @@ defmodule Inkjot.Engine do
           value: [String.t()] | nil,
           votes: %{voter: boolean(), cast: non_neg_integer(), of: non_neg_integer()} | nil
         }
+  @typedoc """
+  A `talk` channel the Linker served hears: open now or not, whether they
+  may speak in it, and the name their words appear under. The messages are
+  the platform's.
+  """
+  @type talk :: %{
+          id: String.t(),
+          label: String.t(),
+          open: boolean(),
+          speaks: boolean(),
+          as: String.t()
+        }
   @type view :: %{
           nib: String.t(),
           tags: [String.t()],
@@ -136,6 +148,7 @@ defmodule Inkjot.Engine do
           text: [paragraph()],
           links: [link()],
           asks: [ask()],
+          talk: [talk()],
           over: boolean()
         }
   @typedoc "An engine event, as the platform's log stores it: string keys."

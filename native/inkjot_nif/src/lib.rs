@@ -280,6 +280,25 @@ fn view_term<'a>(env: Env<'a>, v: &View) -> Term<'a> {
             ),
             ("links", links.encode(env)),
             ("asks", asks.encode(env)),
+            (
+                "talk",
+                v.talk
+                    .iter()
+                    .map(|t| {
+                        atom_map(
+                            env,
+                            &[
+                                ("id", t.id.encode(env)),
+                                ("label", t.label.encode(env)),
+                                ("open", t.open.encode(env)),
+                                ("speaks", t.speaks.encode(env)),
+                                ("as", t.as_name.encode(env)),
+                            ],
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .encode(env),
+            ),
             ("over", v.over.encode(env)),
         ],
     )
@@ -448,6 +467,19 @@ fn meta<'a>(env: Env<'a>, inklink: InklinkRef) -> Term<'a> {
             ("engine", m.engine.encode(env)),
             ("inquests", m.inquests.encode(env)),
             ("cohort", m.cohort.encode(env)),
+            (
+                "talk",
+                m.talk
+                    .iter()
+                    .map(|c| {
+                        atom_map(
+                            env,
+                            &[("id", c.id.encode(env)), ("label", c.label.encode(env))],
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .encode(env),
+            ),
             (
                 "settings",
                 m.settings
