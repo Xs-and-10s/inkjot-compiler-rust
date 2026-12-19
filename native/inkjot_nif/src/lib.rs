@@ -461,6 +461,8 @@ fn meta<'a>(env: Env<'a>, inklink: InklinkRef) -> Term<'a> {
                                 ("labels", s.labels.encode(env)),
                                 ("default", s.default.encode(env)),
                                 ("needs_platform", s.needs_platform.encode(env)),
+                                ("label", s.label.encode(env)),
+                                ("opens", s.opens.encode(env)),
                             ],
                         )
                     })

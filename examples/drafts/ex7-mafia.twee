@@ -571,16 +571,28 @@ tell the night their way, but never instead of the facts.
 [if moderator == monkeypaw]
 {embed nib: "morning:told"}
 
+(((
+A Storyteller tells it before anyone hears it: the others wait until they
+have (`Tell it`), or until two minutes let the table's version stand, and
+hear it in `morning:heard`, worked out as they arrive.
+)))
 [if moderator == storyteller and me.is(storyteller)]
-The table’s version: *{report}*. Tell it your way, or let it stand.
+The table’s version: *{report}* Tell it your way, or let it stand.
 
 {text input for: report, max: 600}
 
 [if moderator == storyteller and not me.is(storyteller)]
-@storyteller {report}
+The Storyteller is thinking it over.
 
 [end]
-> [[Talk it over->day]] ~ for cohort ~ id to_day
+> [[Tell it->morning:heard]] ~ for cohort ~ when moderator == storyteller and me.is(storyteller) ~ id told
+> [[Let it stand->morning:heard]] ~ for cohort ~ when moderator == storyteller ~ after 2m ~ id let_it_stand
+> [[Talk it over->day]] ~ for cohort ~ when moderator != storyteller ~ id to_day
+~ then set victim: nobody ~ then set second: nobody ~ then set saved: nobody
+
+:: morning:heard
+@storyteller {report}
+> [[Talk it over->day]] ~ for cohort ~ id heard_to_day
 ~ then set victim: nobody ~ then set second: nobody ~ then set saved: nobody
 
 :: morning:told
@@ -677,7 +689,13 @@ spreads 1 from all(guest, where: it.heard) to nearest(guest, where: it.alive and
 --
 {ballots}
 
+[if lynched == me]
+@lamplighter It’s you. You turn over your card:
+
+[if lynched != me]
 @lamplighter {lynched} it is. {capital(lynched.they)} turn{if lynched.pronouns == they then "" else "s"} over {possessive(lynched)} card:
+
+[end]
 
 [if syndicate.special == doppelganger and lynched.shown_as != lynched.name]
 @lamplighter …and under the face of {lynched}, something else. {lynched.name}. A {syndicate.mafia}.

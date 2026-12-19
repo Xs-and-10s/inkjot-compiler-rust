@@ -438,7 +438,9 @@ defmodule Inkjot.EngineTest do
              name: "moderator",
              options: ["engine", "monkeypaw", "storyteller"],
              default: "engine",
-             needs_platform: ["monkeypaw"]
+             needs_platform: ["monkeypaw"],
+             label: "how the game is told",
+             opens: [[], [], ["storyteller"]]
            } = setting
 
     seats = ["storyteller" | List.duplicate("guest", 5)]

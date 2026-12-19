@@ -639,7 +639,9 @@ test, `given: set moderator: storyteller`.)
 ## Votes in a cohort
 
 A **cohort** is the Linkers playing together (`mode: cohort`); a `table`
-is something else, a table of rows to roll or draw.
+is something else, a table of rows to roll or draw. `cohort: 5..=12`
+counts the seats of a kind `~ one per linker` (the guests), where there is
+one; a seat of its own, such as Ex 7's Storyteller, is over and above.
 
 ```text
 > ~ for guest where: it.alive and it.team == mafia ~ consensus

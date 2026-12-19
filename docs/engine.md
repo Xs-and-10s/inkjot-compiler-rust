@@ -79,10 +79,13 @@ seats; else none). `selectable` lists a kind `~ one per linker` (`guest`),
 not the seats made of it (`guest_1` …); `one_per_linker` names those kinds.
 `settings`: the values a lobby chooses before the start (`state moderator:
 engine ~ of moderators ~ chosen before start`), each `Setting { name,
-options, labels, default, needs_platform }`: the `~ of` list's entries
-and their names, the declared value, and the options the platform must
-provide for (`~ needs platform for monkeypaw`), which a lobby that cannot
-hides.
+label, options, labels, default, needs_platform, opens }`: what the
+choice is (the `~ of` list's own name, `"how the game is told"`), the
+list's entries and their names, the declared value, the options the
+platform must provide for (`~ needs platform for monkeypaw`), which a
+lobby that cannot hides, and for each option the seats it opens: the
+characters with a `~ when` that holds once that option is chosen
+(`storyteller` opens `storyteller`).
 
 **`Start`**: `nib` (a Nib to start at), `pov` (a character from `povs` or
 `selectable`), `hints` (offer hints; a Linker may turn them off), `settings`
@@ -399,7 +402,10 @@ readings.
 `Start { seats: vec!["guest"; 7], .. }` seats a cohort of seven Linkers
 at Ex 7's gathering, each a seat of `guest` (`guest_1` to `guest_7`), refused if the
 Inklink's `cohort:` does not allow that many or a seat is no one a Linker
-may play. The lobby's `settings` are set first; then a character with a
+may play. `cohort:` counts the seats of a kind `~ one per linker` (Ex
+7's guests), where the story has one: a seat of its own, such as the
+Storyteller, is over and above, so `cohort: 5..=12` seats five to twelve
+guests and a Storyteller too. The lobby's `settings` are set first; then a character with a
 `~ when` may be played only when it holds (Ex 7's Storyteller, `~ when
 moderator == storyteller`), and one also `~ needed` must be, whenever it
 holds. Then:
