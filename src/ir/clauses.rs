@@ -116,6 +116,11 @@ const PATTERNS: &[Pattern] = &[
         Shape::Flag,
     ),
     p(&["needs", "platform", "for"], "needs_platform", Shape::Ids),
+    // A `talk` channel: who speaks in it and who hears it (`cohort`:
+    // everyone seated). A character who `~ sees all` hears every one.
+    p(&["spoken", "by"], "spoken_by", Shape::Expr),
+    p(&["heard", "by"], "heard_by", Shape::Expr),
+    p(&["sees", "all"], "sees_all", Shape::Flag),
     // Conditions.
     p(&["when"], "when", Shape::Expr),
     p(&["hidden", "until"], "hidden_until", Shape::Expr),

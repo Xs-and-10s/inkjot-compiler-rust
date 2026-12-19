@@ -85,7 +85,9 @@ list's entries and their names, the declared value, the options the
 platform must provide for (`~ needs platform for monkeypaw`), which a
 lobby that cannot hides, and for each option the seats it opens: the
 characters with a `~ when` that holds once that option is chosen
-(`storyteller` opens `storyteller`).
+(`storyteller` opens `storyteller`). `talk`: the story's `talk` channels,
+in source order, `Channel { id, label }`, so a lobby can say how a cohort
+talks before play.
 
 **`Start`**: `nib` (a Nib to start at), `pov` (a character from `povs` or
 `selectable`), `hints` (offer hints; a Linker may turn them off), `settings`
@@ -121,6 +123,7 @@ decides who sees them.
 | `text` | The paragraphs the last action (or the start) showed, in order: `Para`s, each a list of `Span { text, style, pause }` with `style` from `italic`, `bold`, `strikethrough`, `redacted`, `cue`, `direction`. A `redacted` span's text is `█`, one for each character hidden: redacted words never reach the view, only their length. A `Para` also has `pause` (a `Pause { ms, kind }` to wait after the paragraph before it, from `[after 2s]` or `[beat 2s]`), `verse`, `quote` (a `Quote { kind, by, first }` for a paragraph in a `[quote …]` block, `first` on the one that begins it), `speech` and `item` (below); a span's `pause` is set only on text appended after a wait. `Para::plain()` reads one as text. See `run.md`, Text. |
 | `links` | The Links offered: `{ id, label, due_in, consensus }`, the label a `Para`. `due_in` is set on a Link timed in real time (`~ after 5m`): the milliseconds left before it is taken by itself. It cannot be taken (`not_offered`); its time runs from when it was first offered this turn, and the platform counts it down and sends `Wait`. `consensus` is set on a Link that is a vote (`~ consensus`): `{ chosen_by, mine }`, the seats that have chosen its target so far, in order, and whether the Linker seeing it is one. Only those the vote is for see those Links. |
 | `asks` | The open inputs: `{ id, kind, prompt, options, labels, methods, method_labels, length, max, voted, answered, value, votes }` (Asks, below). |
+| `talk` | The `talk` channels the Linker served hears, in source order: `Talk { id, label, open, speaks, as_name }` (the NIF says `as`). `open`: it may be spoken in now. `speaks`: they are among those who may speak in it. `as_name`: the name their words appear under, the face they show. A message is the Linker's to send when `open` and `speaks`; who reads it is everyone the channel is listed for. The messages are the platform's (`run.md`, Talk). |
 | `over` | Nothing offered, nothing asked: the reading has ended. |
 
 **Who speaks.** A line of dialogue (`@leo …`, under `dialogue: script` or
@@ -325,7 +328,7 @@ itself stays dependency-free: Rustler is only in `inkjot_nif`.
 
 ```elixir
 # The platform's mix.exs
-{:inkjot, github: "Xs-and-10s/inkjot-compiler-rust", tag: "v0.6.3"}
+{:inkjot, github: "Xs-and-10s/inkjot-compiler-rust", tag: "v0.6.4"}
 ```
 
 It needs Elixir 1.15 or later and a Rust toolchain (1.91 or later) where it

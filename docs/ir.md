@@ -382,6 +382,10 @@ Milestone 19, the page. Only fields were added, so version 3 stands:
   unary `{"top": expr}` (`top of x`); `my x` lowered as `me.x`; a `list`
   insert's `of_each` (`{list hand of each guest}`); the insert `present
   linker`; the functions `max` and `min`.
+- v0.6.4 (handoff 4), optional within version 3: the declaration
+  `{"declare": "talk", "id", "label", "open_when"?: expr, "spoken_by"?:
+  expr, "heard_by"?: expr | "cohort"}`, and `sees_all: true` on a
+  character.
 - v0.6.3 (handoff 3), optional fields within version 3: `{"retell":
   text, "once": true}`; on a `state` declaration `chosen_before_start`
   (bool) and `needs_platform` (ids); the tag `needed` on a character.

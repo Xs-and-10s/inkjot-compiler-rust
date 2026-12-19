@@ -575,3 +575,144 @@ fn the_one_voted_out_hears_its_them() {
     let others = text_of(&s, "guest_1");
     assert!(others.iter().any(|p| p.contains(" it is. ")), "{others:?}");
 }
+
+// ------------------------------------------------------------ talk (handoff 4, #7)
+
+const PARLOUR: &str = r#":: StoryTitle
+Parlour
+
+:: StoryData
+{"ifid": "x", "format": "Inkjot", "format-version": "0.6.0", "start": "evening"}
+
+:: Inklink [config]
+kind: game
+mode: cohort
+cohort: 3..=6
+period phase: night 1, day 1
+character guest: "a guest" ~ selectable ~ custom ~ one per linker
+~ state alive: yes
+~ state team: town
+character warden: "the Warden" ~ selectable ~ sees all
+talk table: "the table" ~ open when clock.phase == day ~ spoken by all(guest, where: it.alive) ~ heard by cohort
+talk crows: "the crows" ~ open when clock.phase == night ~ spoken by all(guest, where: it.alive and it.team == crow) ~ heard by all(guest, where: it.team == crow)
+
+:: evening
+> [[Make crows->evening:crows]] ~ for cohort ~ then set guest_1.team: crow ~ then set guest_2.team: crow ~ then set guest_1.name: "Ann" ~ then set guest_3.name: "Cal"
+> [[Day breaks->evening]] ~ for cohort ~ id day ~ then wait until day
+
+:: evening:crows
+The crows are made.
+> [[Guest 1 wears Guest 3's face->evening:worn]] ~ for cohort ~ then set guest_1.shown_as: guest_3.name ~ then set guest_3.alive: no
+> [[Day breaks->evening]] ~ for cohort ~ id day_after ~ then wait until day
+
+:: evening:worn
+A face is worn.
+> [[Day breaks->evening]] ~ for cohort ~ id day_worn ~ then wait until day
+"#;
+
+fn talk_of(s: &State, seat: &str) -> Vec<(String, bool, bool, String)> {
+    s.view_of(seat)
+        .unwrap()
+        .talk
+        .iter()
+        .map(|t| (t.id.clone(), t.open, t.speaks, t.as_name.clone()))
+        .collect()
+}
+
+/// Who hears which channel, whether it is open, who may speak, and under
+/// what name: the crows hear their own channel at night; the dead hear the
+/// table but do not speak; the Warden (`~ sees all`) hears every channel;
+/// a worn face is the name words appear under.
+#[test]
+fn talk_says_who_may_speak_and_hear_and_when() {
+    let inklink = load(PARLOUR);
+    let meta: Vec<(String, String)> = inklink
+        .meta()
+        .talk
+        .iter()
+        .map(|c| (c.id.clone(), c.label.clone()))
+        .collect();
+    assert_eq!(
+        meta,
+        [
+            ("table".to_string(), "the table".to_string()),
+            ("crows".to_string(), "the crows".to_string())
+        ]
+    );
+    let s = inklink
+        .start(1, &seats(&["guest", "guest", "guest", "guest", "warden"]))
+        .unwrap();
+    // Night: the table is shut; nobody is a crow yet.
+    let t = talk_of(&s, "guest_1");
+    assert_eq!(t.len(), 1);
+    assert_eq!((t[0].0.as_str(), t[0].1, t[0].2), ("table", false, true));
+    // The Warden hears both, and may speak in neither.
+    let w = talk_of(&s, "warden");
+    assert_eq!(
+        w.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(),
+        ["table", "crows"]
+    );
+    assert!(w.iter().all(|t| !t.2));
+
+    let s = take(&s, "guest_1", "Make crows");
+    let crow = talk_of(&s, "guest_1");
+    assert_eq!(
+        crow.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(),
+        ["table", "crows"]
+    );
+    assert!(crow[1].1 && crow[1].2, "the crows talk at night: {crow:?}");
+    assert_eq!(talk_of(&s, "guest_4").len(), 1);
+
+    // Guest 1 wears Guest 3's face; Guest 3 is dead. By day:
+    let s = take(&s, "guest_2", "Guest 1 wears Guest 3's face");
+    let s = take(&s, "guest_2", "Day breaks");
+    let three = talk_of(&s, "guest_3");
+    assert_eq!(
+        (three[0].1, three[0].2),
+        (true, false),
+        "the dead listen: {three:?}"
+    );
+    let one = talk_of(&s, "guest_1");
+    assert_eq!(one[0].3, "Cal", "a worn face: {one:?}");
+    assert_eq!(talk_of(&s, "guest_2")[0].3, "a guest");
+    assert!(!one[1].1, "the crows' channel is shut by day");
+}
+
+/// Ex 7's channels: the table by day for the living; the Storyteller hears
+/// every channel.
+#[test]
+fn ex7_talks_at_the_table_by_day() {
+    let s = ex7_at(
+        "day",
+        &["storyteller", "guest", "guest", "guest", "guest", "guest"],
+        "storyteller",
+    );
+    let labels: Vec<String> = ex7().meta().talk.iter().map(|c| c.label.clone()).collect();
+    assert_eq!(
+        labels,
+        ["the table", "the syndicate, at night", "the cult, at night"]
+    );
+    let g = talk_of(&s, "guest_1");
+    assert_eq!(g.len(), 1);
+    let st = talk_of(&s, "storyteller");
+    assert_eq!(st.len(), 3);
+    assert!(st.iter().all(|t| !t.2));
+}
+
+/// A channel's name is its own.
+#[test]
+fn a_talk_channel_is_named_apart() {
+    let src = PARLOUR.replace("talk crows:", "talk warden:");
+    let errors: Vec<String> = inkjot::check(&src)
+        .diags
+        .into_iter()
+        .filter(|d| d.severity == inkjot::Severity::Error)
+        .map(|d| d.msg)
+        .collect();
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("the talk channel `warden` has the name of a character")),
+        "{errors:?}"
+    );
+}

@@ -620,6 +620,24 @@ its passage. `{present linker}` is the name of whoever is reading.
 
 `max(a, b, …)` and `min(…)` are the largest and smallest.
 
+## Talk
+
+```text
+talk table: "the table" ~ open when clock.phase == day ~ spoken by all(guest, where: it.alive) ~ heard by cohort
+talk syndicate_talk: "the syndicate, at night" ~ open when clock.phase == night ~ spoken by all(guest, where: it.alive and it.team == mafia) ~ heard by all(guest, where: it.team == mafia)
+```
+
+A `talk` channel says who may talk, to whom, and when; the messages are the
+platform's, outside the run. `heard by` is a list of characters, worked out
+as it is asked, or `cohort` for everyone seated (the default). `spoken by`
+is the same, and `heard by` unless it says otherwise. `open when` is a
+condition (always open, unless it says). A character `~ sees all` (Ex 7's
+Storyteller) hears every channel, and speaks only where `spoken by` says.
+Words appear under the face a seat shows: its name as the others know it
+(`shown as`, or a face worn), so a Doppelgänger talks as whom it wears. A
+channel's name is its own: `inkjot check` refuses one named like anything
+else.
+
 ## Chosen before the start
 
 ```text

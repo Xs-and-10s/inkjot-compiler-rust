@@ -401,6 +401,7 @@ impl Checker {
         }
         let mut seen: HashSet<(String, &'static str)> = HashSet::new();
         let mut periods = Vec::new();
+        let mut talks: Vec<(String, usize, usize)> = Vec::new();
         for p in passages {
             let mut scratch = Vec::new();
             let (stmts, _) = gather(p, &mut scratch);
@@ -466,6 +467,9 @@ impl Checker {
                         periods.push((period, head.line, head.col));
                     }
                 }
+                if kind == "talk" {
+                    talks.push((name.to_string(), head.line, head.col));
+                }
                 if UNIQUE.contains(&kind) && !seen.insert((name.to_string(), kind)) {
                     self.err(
                         head.line,
@@ -473,6 +477,22 @@ impl Checker {
                         format!("{kind} `{name}` is declared twice"),
                     );
                 }
+            }
+        }
+        // A channel's name is its own: one shared with something else
+        // would leave the story's `syndicate` a channel.
+        for (name, line, col) in talks {
+            let others: Vec<&str> = self
+                .decls
+                .get(&name)
+                .map(|k| k.iter().copied().filter(|k| *k != "talk").collect())
+                .unwrap_or_default();
+            if let Some(other) = others.first() {
+                self.err(
+                    line,
+                    col,
+                    format!("the talk channel `{name}` has the name of a {other}: name it apart"),
+                );
             }
         }
         // The periods together: each `of` names a period, none is made of
