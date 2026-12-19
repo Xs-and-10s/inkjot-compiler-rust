@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.4 (unreleased)
+
+For the platform's fourth handoff (`docs/platform/handoff-4.md`).
+
+### Ex 7 and the lobby
+
+- Told by a Storyteller, the others wait for the morning ("The
+  Storyteller is thinking it over.") until the Storyteller tells it, or
+  two minutes let the table's version stand; then all hear it in
+  `morning:heard`. Told otherwise, the morning is as before.
+- The Storyteller's prompt no longer doubles the report's full stop.
+- The one voted out hears "It’s you. You turn over your card:", not "You
+  it is."
+- `cohort:` counts the seats of a kind `~ one per linker` (the guests),
+  where there is one: a Storyteller is over and above, so Ex 7's
+  `5..=12` means five to twelve guests.
+- A setting has a `label` (its `~ of` list's own name: "how the game is
+  told"), and `opens`: for each option, the seats whose `~ when` it makes
+  hold (`storyteller` opens `storyteller`).
+
 ## 0.6.3 (2 Dec 2026)
 
 For the platform's third handoff (`docs/platform/handoff-3.md`).

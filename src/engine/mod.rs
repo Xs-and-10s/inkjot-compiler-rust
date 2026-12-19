@@ -197,6 +197,40 @@ pub struct Setting {
     /// Options the platform must provide for (`~ needs platform for
     /// monkeypaw`): a lobby that cannot hides them.
     pub needs_platform: Vec<String>,
+    /// What the choice is, for the lobby to ask: the `~ of` list's own
+    /// name (`list moderators: "how the game is told"`), else `name`.
+    pub label: String,
+    /// For each option, in the same order, the seats it opens: the
+    /// characters a Linker may play only when their `~ when` holds, and
+    /// whose `~ when` holds with that option chosen (`storyteller` opens
+    /// `storyteller`).
+    pub opens: Vec<Vec<String>>,
+}
+
+/// Work out which seats each option of each setting opens: a selectable
+/// character with a `~ when` that fails with the declared values and
+/// holds with that option chosen.
+fn opens(story: &Arc<Story>, settings: &mut [Setting]) {
+    let gated: Vec<String> = story
+        .selectable()
+        .into_iter()
+        .filter(|c| story.field(c, "when") != &Value::Null)
+        .collect();
+    for s in settings.iter_mut() {
+        s.opens = s
+            .options
+            .iter()
+            .map(|option| {
+                let mut run = Run::new(Arc::clone(story), 0);
+                run.choose_setting(&s.name, option);
+                gated
+                    .iter()
+                    .filter(|c| run.eval(story.field(c, "when")).is_ok_and(|v| v.truthy()))
+                    .cloned()
+                    .collect()
+            })
+            .collect();
+    }
 }
 
 /// A loaded IR. Cheap to clone: every state shares one.
@@ -227,7 +261,9 @@ impl Inklink {
                     format!("this is IR version `{version}`; this engine reads IR 3"),
                 ));
             }
-            let story = Story::new(ir).map_err(|e| refused(RefusedKind::BadIr, e))?;
+            let story = Arc::new(Story::new(ir).map_err(|e| refused(RefusedKind::BadIr, e))?);
+            let mut settings = settings(ir);
+            opens(&story, &mut settings);
             let meta = Meta {
                 title: text("title").to_string(),
                 ifid: text("ifid").to_string(),
@@ -243,10 +279,10 @@ impl Inklink {
                 engine: ENGINE_VERSION,
                 inquests: inquests(ir).filter(|_| story.has_forks()),
                 cohort: story.cohort_range(),
-                settings: settings(ir),
+                settings,
             };
             Ok(Inklink {
-                story: Arc::new(story),
+                story,
                 meta: Arc::new(meta),
             })
         })
@@ -376,7 +412,9 @@ impl Inklink {
     }
 
     /// Seat a cohort: each seat must be someone a Linker may play, and the
-    /// table a size the Inklink's `cohort:` allows.
+    /// cohort a size the Inklink's `cohort:` allows. `cohort:` counts the
+    /// seats of a kind `~ one per linker` (the guests), where the story has
+    /// one: a seat of its own (Ex 7's Storyteller) is over and above.
     fn start_table(&self, mut run: Run, seed: u64, start: &Start) -> Result<State, Refused> {
         for seat in &start.seats {
             if !self.meta.selectable.contains(seat) && !self.story.povs().contains(seat) {
@@ -386,13 +424,19 @@ impl Inklink {
                 ));
             }
         }
-        let n = start.seats.len() as u32;
+        let guests = &self.meta.one_per_linker;
+        let (n, who) = if guests.is_empty() {
+            (start.seats.len() as u32, "")
+        } else {
+            let n = start.seats.iter().filter(|s| guests.contains(s)).count() as u32;
+            (n, " (counting each `~ one per linker` seat)")
+        };
         if let Some((lo, hi)) = self.meta.cohort {
             if n < lo || hi.is_some_and(|hi| n > hi) {
                 let most = hi.map_or(String::from(" or more"), |h| format!(" to {h}"));
                 return Err(refused(
                     RefusedKind::StoryError,
-                    format!("a cohort of {n}; this Inklink seats {lo}{most}"),
+                    format!("a cohort of {n}{who}; this Inklink seats {lo}{most}"),
                 ));
             }
         }
@@ -529,8 +573,14 @@ fn settings(ir: &Value) -> Vec<Setting> {
                 }
             }
         }
+        let name = text(d, "id").unwrap_or_default();
+        let label = list
+            .and_then(|l| text(l, "label"))
+            .unwrap_or_else(|| name.clone());
         out.push(Setting {
-            name: text(d, "id").unwrap_or_default(),
+            label,
+            opens: Vec::new(),
+            name,
             options,
             labels,
             default: text(d, "value").unwrap_or_default(),

@@ -150,6 +150,12 @@ fn how_the_game_is_told_is_chosen_before_the_start() {
     assert_eq!(setting.labels[2], "a Storyteller at the table");
     assert_eq!(setting.default, "engine");
     assert_eq!(setting.needs_platform, ["monkeypaw"]);
+    // What the lobby asks, and which seat each option opens.
+    assert_eq!(setting.label, "how the game is told");
+    assert_eq!(
+        setting.opens,
+        [vec![], vec![], vec!["storyteller".to_string()]]
+    );
 
     let told_by = |who: &str| BTreeMap::from([("moderator".to_string(), who.to_string())]);
     let mut with_storyteller = seats(&["storyteller", "guest", "guest", "guest", "guest", "guest"]);
@@ -309,7 +315,7 @@ fn a_consensus_shows_its_votes_and_a_vote_can_change() {
 #[test]
 fn rest_counts_the_guests_and_a_list_keeps_its_place() {
     let s = load(ROOST)
-        .start(1, &seats(&["guest", "guest", "guest", "keeper"]))
+        .start(1, &seats(&["guest", "guest", "guest", "guest", "keeper"]))
         .unwrap();
     let s = take(&s, "guest_1", "Deal");
     let text: Vec<String> = s
@@ -320,8 +326,8 @@ fn rest_counts_the_guests_and_a_list_keeps_its_place() {
         .map(|p| p.plain())
         .collect();
     assert_eq!(text[0], "The deck has 0 left. Everyone's:");
-    assert_eq!(text.len(), 5, "{text:?}");
-    assert_eq!(text[4], "After the list.");
+    assert_eq!(text.len(), 6, "{text:?}");
+    assert_eq!(text[5], "After the list.");
 }
 
 /// A vote's ask says whether the seat served may vote, and how many have,
@@ -424,4 +430,148 @@ fn a_setting_is_checked() {
         errors("state drink: tea ~ of drinks ~ needs platform for gin")[0]
             .contains("chosen before start")
     );
+}
+
+// ------------------------------------------------------------ handoff 4
+
+fn ex7_at(nib: &str, seats_: &[&str], told_by: &str) -> State {
+    let mut start = seats(seats_);
+    start.nib = Some(nib.to_string());
+    start.settings =
+        std::collections::BTreeMap::from([("moderator".to_string(), told_by.to_string())]);
+    ex7().start(3, &start).unwrap()
+}
+
+fn text_of(s: &State, seat: &str) -> Vec<String> {
+    s.view_of(seat)
+        .unwrap()
+        .text
+        .iter()
+        .map(|p| p.plain())
+        .collect()
+}
+
+/// Told by a Storyteller, the others wait for the morning until it is told
+/// (or two minutes let the table's version stand), and then hear what the
+/// Storyteller said, not the table's version.
+#[test]
+fn the_others_wait_for_the_storytellers_morning() {
+    let s = ex7_at(
+        "morning",
+        &["storyteller", "guest", "guest", "guest", "guest", "guest"],
+        "storyteller",
+    );
+    let guest = s.view_of("guest_1").unwrap();
+    assert!(text_of(&s, "guest_1").contains(&"The Storyteller is thinking it over.".to_string()));
+    let labels: Vec<String> = guest.links.iter().map(|l| l.label.plain()).collect();
+    assert_eq!(labels, ["Let it stand"], "{labels:?}");
+    assert!(guest.links[0].due_in.is_some());
+    // The table's version, with one full stop.
+    let mine = text_of(&s, "storyteller");
+    assert!(
+        mine.iter()
+            .any(|p| p.starts_with("The table’s version: ") && !p.contains("..")),
+        "{mine:?}"
+    );
+    let s = s
+        .act_as(
+            "storyteller",
+            &Action::AnswerTo {
+                ask: "report".into(),
+                words: words(&["The", "lamp", "went", "out", "at", "three."]),
+            },
+        )
+        .unwrap();
+    let s = take(&s, "storyteller", "Tell it");
+    assert_eq!(s.view_of("guest_1").unwrap().nib, "morning:heard");
+    assert!(text_of(&s, "guest_1")
+        .iter()
+        .any(|p| p.ends_with("The lamp went out at three.")));
+    let s = take(&s, "guest_2", "Talk it over");
+    assert_eq!(s.view_of("guest_3").unwrap().nib, "day");
+
+    // Or the table's version stands, after two minutes.
+    let s = ex7_at(
+        "morning",
+        &["storyteller", "guest", "guest", "guest", "guest", "guest"],
+        "storyteller",
+    );
+    let s = s.act(&Action::Wait(120_000)).unwrap();
+    assert_eq!(s.view_of("guest_1").unwrap().nib, "morning:heard");
+}
+
+/// Told by the engine, the morning is told at once, as before.
+#[test]
+fn the_lamplighters_morning_is_told_at_once() {
+    let s = ex7_at("morning", &["guest"; 5], "engine");
+    let labels: Vec<String> = s
+        .view_of("guest_1")
+        .unwrap()
+        .links
+        .iter()
+        .map(|l| l.label.plain())
+        .collect();
+    assert_eq!(labels, ["Talk it over"]);
+}
+
+/// `cohort: 5..=12` counts the guests: a Storyteller is over and above.
+#[test]
+fn the_cohort_counts_the_guests() {
+    let try_ = |n: usize, storyteller: bool| {
+        let mut who = vec!["guest"; n];
+        if storyteller {
+            who.insert(0, "storyteller");
+        }
+        let mut start = seats(&who);
+        if storyteller {
+            start.settings = std::collections::BTreeMap::from([(
+                "moderator".to_string(),
+                "storyteller".to_string(),
+            )]);
+        }
+        ex7().start(1, &start).map(|_| ()).map_err(|e| e.message)
+    };
+    assert!(try_(4, true).unwrap_err().contains("a cohort of 4"));
+    assert!(try_(5, true).is_ok());
+    assert!(try_(12, true).is_ok());
+    assert!(try_(13, false).is_err());
+    assert!(try_(5, false).is_ok());
+}
+
+/// The one voted out is told so as themselves, not "You it is."
+#[test]
+fn the_one_voted_out_hears_its_them() {
+    let s = ex7_at("vote", &["guest"; 5], "engine");
+    let mut s = s;
+    for seat in ["guest_1", "guest_2", "guest_3", "guest_4", "guest_5"] {
+        let who = if seat == "guest_2" {
+            "guest_1"
+        } else {
+            "guest_2"
+        };
+        s = s
+            .act_as(
+                seat,
+                &Action::Vote {
+                    who: who.into(),
+                    how: String::new(),
+                    proof: vec![],
+                },
+            )
+            .unwrap();
+    }
+    let s = take(&s, "guest_1", "The vote is counted");
+    let theirs = text_of(&s, "guest_2");
+    assert!(
+        theirs
+            .iter()
+            .any(|p| p.contains("It’s you. You turn over your card")),
+        "{theirs:?}"
+    );
+    assert!(
+        !theirs.iter().any(|p| p.contains("You it is")),
+        "{theirs:?}"
+    );
+    let others = text_of(&s, "guest_1");
+    assert!(others.iter().any(|p| p.contains(" it is. ")), "{others:?}");
 }
